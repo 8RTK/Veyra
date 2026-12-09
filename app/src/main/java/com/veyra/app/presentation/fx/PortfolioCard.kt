@@ -25,7 +25,7 @@ import java.util.Locale
     val total = values?.values?.fold(BigDecimal.ZERO, BigDecimal::add)
     val colors = listOf(Color(0xFF8CE6D0), Color(0xFFA5BAFF), Color(0xFFFFCF88))
     val format = NumberFormat.getNumberInstance(Locale.forLanguageTag("pl-PL")).apply { minimumFractionDigits = 2; maximumFractionDigits = 2; roundingMode = RoundingMode.HALF_EVEN }
-    Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF203853), Color(0xFF122333))), RoundedCornerShape(28.dp)).animateContentSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surface)), RoundedCornerShape(28.dp)).animateContentSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("TWÓJ PORTFEL", color = colors[0], style = MaterialTheme.typography.labelLarge)
         Text(total?.let { "${format.format(it)} PLN" } ?: "— PLN", color = Color.White, style = MaterialTheme.typography.headlineLarge)
         Text("Szacunkowa wartość wszystkich walut", color = Color(0xFFD0DCE9), style = MaterialTheme.typography.bodyMedium)

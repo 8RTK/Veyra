@@ -14,7 +14,7 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.inject.Inject
 import javax.inject.Singleton
 
-class LocalBinding(val id: String, val secret: String)
+class LocalBinding(val id: String, val secret: String, val pinLength: Int? = null)
 internal class SavedSession(val access: String, val refresh: String, val accessUntil: Long, val refreshUntil: Long)
 interface BindingStore { fun read(): LocalBinding?; fun save(binding: LocalBinding); fun clear() }
 @android.annotation.SuppressLint("UseKtx")
@@ -32,12 +32,12 @@ class DeviceVault @Inject constructor(@ApplicationContext context: Context): Bin
     @Synchronized override fun read(): LocalBinding? {
         val value = prefs.getString("binding", null) ?: return null
         return try {
-            val plain = decrypt(value).split('\n', limit = 2)
-            LocalBinding(plain[0], plain[1])
+            val plain = decrypt(value).split('\n', limit = 3)
+            LocalBinding(plain[0], plain[1], plain.getOrNull(2)?.toIntOrNull()?.takeIf { it == 4 || it == 6 })
         } catch (_: Exception) { clear(); null }
     }
     @Synchronized override fun save(binding: LocalBinding) {
-        val encrypted = encrypt("${binding.id}\n${binding.secret}")
+        val encrypted = encrypt(listOfNotNull(binding.id, binding.secret, binding.pinLength?.toString()).joinToString("\n"))
         check(prefs.edit().putString("binding", encrypted).remove("session").commit())
     }
 

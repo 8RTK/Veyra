@@ -1,4 +1,4 @@
-﻿package com.veyra.app.data.remote
+package com.veyra.app.data.remote
 
 import retrofit2.http.*
 
@@ -36,6 +36,7 @@ interface V2Api {
     @PATCH("accounts/{id}") suspend fun rename(@Header("Authorization") auth: String, @Path("id") id: Long, @Body body: RenameAccount): FxAccount
     @POST("accounts/transfers") suspend fun transfer(@Header("Authorization") auth: String, @Header("Idempotency-Key") key: String, @Body body: TransferRequest): Transfer
     @GET("accounts/transfers") suspend fun transfers(@Header("Authorization") auth: String, @Query("offset") offset: Int, @Query("limit") limit: Int = 20): List<Transfer>
+    @POST("auth/pin/demo-device") suspend fun bindDemo(@Header("Authorization") auth: String, @Body body: PasswordRequest): DeviceSecret
     @POST("auth/pin/devices") suspend fun bind(@Header("Authorization") auth: String, @Body body: BindDevice): DeviceSecret
     @POST("auth/pin/login") suspend fun login(@Body body: PinLogin): TokenDto
     @GET("auth/pin/status") suspend fun status(@Header("Authorization") auth: String): PinStatus

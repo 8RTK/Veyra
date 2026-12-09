@@ -17,16 +17,16 @@ class SessionViewModelsTest {
         var calls = 0
         var registrations = 0
         override suspend fun register(email: String, password: String) { registrations++ }
-        override suspend fun login(email: String, password: String) { session.open("test-session") }
+        override suspend fun login(email: String, password: String, enrollmentPin: String?) { session.open("test-session") }
         override fun logout() { session.close() }
         override suspend fun overview(): BankOverview {
             calls++
             delay(10.milliseconds)
-            return BankOverview(BankUser(1, "test@example.com"), BankAccount(2, "PLN", BigDecimal("12.34")))
+            return BankOverview(BankUser(1, "test@example.com"), listOf(BankAccount(2, "PLN", BigDecimal("12.34"))))
         }
     }
 
-    @Test fun registrationDoesNotAuthenticate() = runTest {
+    @Test fun registrationRequiresMatchingPinBeforeOpeningSession() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             val session = SessionStore()
@@ -34,8 +34,11 @@ class SessionViewModelsTest {
             val model = RegisterViewModel(bank)
             model.submit("test@example.com", "long-test-password")
             advanceUntilIdle()
+            assertEquals(0, bank.registrations)
+            model.submit("test@example.com", "long-test-password", "314159", "314159")
+            advanceUntilIdle()
             assertTrue(model.state.value.complete)
-            assertFalse(session.state.value.authenticated)
+            assertTrue(session.state.value.authenticated)
             assertEquals(1, bank.registrations)
         } finally { Dispatchers.resetMain() }
     }

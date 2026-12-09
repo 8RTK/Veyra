@@ -21,6 +21,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.veyra.app.data.remote.*
+import com.veyra.app.presentation.bank.BankPanel
+import com.veyra.app.presentation.bank.SectionHeader
+import com.veyra.app.presentation.bank.SectionTabs
+import androidx.compose.ui.Alignment
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.NumberFormat
@@ -49,54 +53,63 @@ private fun time(value: String): String = runCatching { Instant.parse(value).atZ
     val s by model.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { model.refresh() }
     var tab by rememberSaveable { mutableIntStateOf(if (startWithExchange) 1 else 0) }
-    MaterialTheme(colorScheme = if (androidx.compose.foundation.isSystemInDarkTheme()) darkColorScheme(primary = Color(0xFF8CE6D0)) else lightColorScheme(primary = Color(0xFF006B58))) {
-        Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-                TextButton(back) { Text("← Wróć") }
-                Text("Waluty", style = MaterialTheme.typography.headlineLarge)
-                PrimaryTabRow(tab) { listOf("Kursy", "Wymiana", "Historia").forEachIndexed { i, name -> Tab(tab == i, { tab = i }, text = { Text(name) }) } }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 600.dp).fillMaxSize().imePadding().padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Spacer(Modifier.height(4.dp))
+            SectionHeader(listOf("Kursy walut", "Wymiana walut", "Historia wymian")[tab], back)
+            SectionTabs(listOf("Kursy", "Wymiana", "Historia"), tab) { tab = it }
+            key(tab) {
                 PullToRefreshBox(isRefreshing = tab == 2 && s.historyLoading, onRefresh = { if (tab == 2) model.loadHistory(true) else { model.refresh(); model.loadChart() } }, modifier = Modifier.weight(1f)) {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         if (tab == 0) {
-                            Text("Kursy referencyjne NBP", style = MaterialTheme.typography.titleLarge)
-                            Text("Tabela A • publikacja dzienna • bez prowizji i spreadu", style = MaterialTheme.typography.bodySmall)
-                            OutlinedButton({ model.refresh(); model.loadChart() }) { Text("Odśwież kursy") }
-                            CurrencyChoice("Waluta bazowa", s.base, s.counter) { model.pair(it, s.counter) }
-                            TextButton({ model.pair(s.counter, s.base) }) { Text("⇄ Odwróć parę") }
-                            CurrencyChoice("Waluta docelowa", s.counter, s.base) { model.pair(s.base, it) }
-                            s.rates?.let { rates ->
-                                val base = rates.rates_in_pln[s.base]?.toBigDecimalOrNull()
-                                val counter = rates.rates_in_pln[s.counter]?.toBigDecimalOrNull()
+                            BankPanel(highlight = true) {
+                                Text("${s.base}  /  ${s.counter}", color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.titleMedium)
+                                val rates = s.rates
+                                val base = rates?.rates_in_pln?.get(s.base)?.toBigDecimalOrNull()
+                                val counter = rates?.rates_in_pln?.get(s.counter)?.toBigDecimalOrNull()
                                 val rate = if (base != null && counter != null && counter.signum() > 0) {
                                     base.divide(counter, 8, RoundingMode.HALF_EVEN)
                                 } else null
-                                Text("1 ${s.base} = ${rate?.let { number(it.toPlainString(), 4) } ?: "—"} ${s.counter}", style = MaterialTheme.typography.headlineSmall)
-                                Text("Publikacja: ${date(rates.date)} • ${rates.table_number}")
+                                Text("1 ${s.base} = ${rate?.let { number(it.toPlainString(), 4) } ?: "—"} ${s.counter}", style = MaterialTheme.typography.headlineMedium)
+                                Text(rates?.let { "NBP · ${it.table_number} · ${date(it.date)}" } ?: "Kurs referencyjny NBP",
+                                    style = MaterialTheme.typography.bodyMedium)
+                                TextButton({ model.refresh(); model.loadChart() }) { Text("Odśwież kursy") }
                             }
                             Notice(s.ratesError, model::refresh)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("1T" to 7L, "1M" to 30L, "3M" to 90L, "1R" to 365L).forEach { (label, days) -> FilterChip(s.days == days, { model.pair(s.base, s.counter, days) }, label = { Text(label) }) } }
-                            if (s.chartLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                            Notice(s.chartError, model::loadChart)
-                            if (!s.chartLoading && s.chartError == null) ElevatedCard(Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Text("Historia kursu • ${s.base}/${s.counter}", style = MaterialTheme.typography.titleLarge)
-                                    RateChart(s.points, s.base, s.counter)
-                                    Text("Przesuń palcem po wykresie, aby sprawdzić notowanie.", style = MaterialTheme.typography.bodySmall)
+                            BankPanel {
+                                Text("Notowania", style = MaterialTheme.typography.titleLarge)
+                                val periods = listOf(7L, 30L, 90L, 365L)
+                                SectionTabs(listOf("1T", "1M", "3M", "1R"), periods.indexOf(s.days)) {
+                                    model.pair(s.base, s.counter, periods[it])
                                 }
+                                if (s.chartLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                                Notice(s.chartError, model::loadChart)
+                                if (!s.chartLoading && s.chartError == null) RateChart(s.points, s.base, s.counter)
+                            }
+                            BankPanel {
+                                CurrencyChoice("Waluta bazowa", s.base, s.counter) { model.pair(it, s.counter) }
+                                TextButton({ model.pair(s.counter, s.base) }) { Text("⇄ Odwróć parę") }
+                                CurrencyChoice("Waluta docelowa", s.counter, s.base) { model.pair(s.base, it) }
                             }
                         } else if (tab == 1) {
                             Notice(s.accountError, model::refresh)
                             val enabled = !s.busy && !s.uncertain
-                            CurrencyChoice("Z konta", s.source, s.target, enabled) { model.form(source = it) }
-                            TextButton({ model.form(source = s.target, target = s.source) }, enabled = enabled) { Text("⇄ Odwróć waluty") }
-                            CurrencyChoice("Na konto", s.target, s.source, enabled) { model.form(target = it) }
                             val sourceAccounts = s.accounts.orEmpty().filter { it.currency == s.source }
                             val targetAccounts = s.accounts.orEmpty().filter { it.currency == s.target }
-                            com.veyra.app.presentation.v2.AccountPicker("Rachunek źródłowy", sourceAccounts, s.sourceId, enabled) { model.selectAccounts(it, s.targetId) }
-                            com.veyra.app.presentation.v2.AccountPicker("Rachunek docelowy", targetAccounts, s.targetId, enabled) { model.selectAccounts(s.sourceId, it) }
-                            Text("Dostępne na rachunku: ${sourceAccounts.find { it.account_id == s.sourceId }?.let { number(it.balance) } ?: "—"} ${s.source}")
+                            BankPanel(highlight = true) {
+                                CurrencyChoice("Z konta", s.source, s.target, enabled) { model.form(source = it) }
+                                com.veyra.app.presentation.v2.AccountPicker("Rachunek źródłowy", sourceAccounts, s.sourceId, enabled) { model.selectAccounts(it, s.targetId) }
+                                OutlinedTextField(s.amount, { model.form(amount = it) }, Modifier.fillMaxWidth(), enabled = enabled, label = { Text("Kwota w ${s.source}") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                                Text("Dostępne na rachunku: ${sourceAccounts.find { it.account_id == s.sourceId }?.let { number(it.balance) } ?: "—"} ${s.source}")
+                            }
+                            TextButton({ model.form(source = s.target, target = s.source) }, enabled = enabled) { Text("⇄ Odwróć waluty") }
+                            BankPanel {
+                                CurrencyChoice("Na konto", s.target, s.source, enabled) { model.form(target = it) }
+                                com.veyra.app.presentation.v2.AccountPicker("Rachunek docelowy", targetAccounts, s.targetId, enabled) { model.selectAccounts(s.sourceId, it) }
+                            }
                             if (sourceAccounts.isEmpty() || targetAccounts.isEmpty()) Text("Utwórz rachunek potrzebnej waluty w Menu → Konto.")
-                            OutlinedTextField(s.amount, { model.form(amount = it) }, Modifier.fillMaxWidth(), enabled = enabled, label = { Text("Kwota w ${s.source}") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                             Notice(s.error)
                             Button(model::requestQuote, Modifier.fillMaxWidth(), enabled = enabled && s.sourceId != null && s.targetId != null) { Text(if (s.busy) "Pobieranie…" else "Sprawdź wycenę") }
                             s.success?.let { result -> ElevatedCard { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -113,11 +126,10 @@ private fun time(value: String): String = runCatching { Instant.parse(value).atZ
                                 } }
                             }
                         } else {
-                            Text("Historia wymian", style = MaterialTheme.typography.titleLarge)
                             Text("Przeciągnij w dół, aby odświeżyć.", style = MaterialTheme.typography.bodySmall)
                             Notice(s.historyError, { model.loadHistory(true) })
                             if (s.operations.isEmpty() && !s.historyLoading && s.historyError == null) Text("Nie masz jeszcze wymian.")
-                            s.operations.forEach { row -> ElevatedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            s.operations.forEach { row -> BankPanel {
                                 Text("${row.quote.source_currency} → ${row.quote.target_currency}", style = MaterialTheme.typography.titleLarge)
                                 Text("Oddano ${number(row.quote.source_amount)} ${row.quote.source_currency}")
                                 Text("Otrzymano ${number(row.quote.target_amount)} ${row.quote.target_currency}")
@@ -126,7 +138,7 @@ private fun time(value: String): String = runCatching { Instant.parse(value).atZ
                                 Text("Prowizja: ${number(row.quote.fee)} ${row.quote.source_currency}")
                                 Text("Rachunki: #${row.quote.source_account_id ?: "—"} → #${row.quote.target_account_id ?: "—"}")
                                 Text("Numer operacji: ${row.id}", style = MaterialTheme.typography.bodySmall)
-                            } } }
+                            } }
                             if (s.historyLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
                             if (s.more && !s.historyLoading) OutlinedButton({ model.loadHistory() }) { Text("Wczytaj kolejne") }
                         }
@@ -137,10 +149,12 @@ private fun time(value: String): String = runCatching { Instant.parse(value).atZ
         }
         s.quote?.let { q -> ModalBottomSheet(onDismissRequest = model::dismissQuote) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Potwierdź wymianę", style = MaterialTheme.typography.headlineSmall)
+                Text("Potwierdź wymianę", style = MaterialTheme.typography.headlineMedium)
+                BankPanel(highlight = true) {
                 Text("Rachunki: #${q.source_account_id ?: "—"} → #${q.target_account_id ?: "—"}")
                 Text("Oddajesz ${number(q.source_amount)} ${q.source_currency}")
                 Text("Otrzymujesz ${number(q.target_amount)} ${q.target_currency}", style = MaterialTheme.typography.headlineSmall)
+                }
                 Text("Kurs ${number(q.rate, 4)} • ${date(q.rate_date)} • ${q.table_number}")
                 Text("Prowizja ${number(q.fee)} ${q.source_currency}")
                 Text(if (s.remaining > 0) "Wycena ważna jeszcze ${s.remaining} s" else "Wycena wygasła. Pobierz nową ofertę.")

@@ -63,15 +63,15 @@ class TransactionHistoryViewModel @Inject constructor(
 }
 
 @Composable
-fun TransactionHistory(model: TransactionHistoryViewModel) {
+fun TransactionHistory(model: TransactionHistoryViewModel, initialAccount: Long? = null, back: (() -> Unit)? = null) {
     var type by rememberSaveable { mutableStateOf<String?>(null) }
     var currency by rememberSaveable { mutableStateOf<String?>(null) }
-    var account by rememberSaveable { mutableStateOf("") }
+    var account by rememberSaveable { mutableStateOf(initialAccount?.toString().orEmpty()) }
     var from by rememberSaveable { mutableStateOf("") }
     var to by rememberSaveable { mutableStateOf("") }
     var search by rememberSaveable { mutableStateOf("") }
     var expanded by rememberSaveable { mutableStateOf(false) }
-    var filters by remember { mutableStateOf(TransactionFilters()) }
+    var filters by remember { mutableStateOf(TransactionFilters(accountId = initialAccount)) }
     var filterError by remember { mutableStateOf<String?>(null) }
 
     val history = remember(model, filters) { model.history(filters) }
@@ -82,7 +82,8 @@ fun TransactionHistory(model: TransactionHistoryViewModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("Historia transakcji", style = MaterialTheme.typography.headlineSmall)
+            if (back != null) SectionHeader("Historia transakcji", back) else Text("Historia transakcji", style = MaterialTheme.typography.headlineLarge)
+            if (filters.accountId != null) TextButton({ account = ""; filters = filters.copy(accountId = null) }) { Text("Pokaż wszystkie rachunki") }
         }
         item {
             OutlinedTextField(search, { search = it.take(200) }, Modifier.fillMaxWidth(),
@@ -127,7 +128,7 @@ fun TransactionHistory(model: TransactionHistoryViewModel) {
             is LoadState.Error -> item { HistoryError(refresh.error, rows::retry) }
             is LoadState.NotLoading -> if (rows.itemCount == 0) item { Text("Brak pasujących operacji.") }
         }
-        items(rows.itemCount) { index -> rows[index]?.let { TransactionCard(it) } }
+        items(rows.itemCount) { index -> rows[index]?.let { TransactionCard(it, filters.accountId) } }
         when (val append = rows.loadState.append) {
             LoadState.Loading -> item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             is LoadState.Error -> item { HistoryError(append.error, rows::retry) }
@@ -153,22 +154,57 @@ private fun HistoryError(error: Throwable, retry: () -> Unit) {
 }
 
 @Composable
-private fun TransactionCard(row: TransactionRow) {
-    ElevatedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(if (row.type == "exchange") "Wymiana" else "Przeniesienie",
-                style = MaterialTheme.typography.titleMedium)
-            val source = "${money(row.source_amount)} ${row.source_currency}"
-            val target = "${money(row.target_amount)} ${row.target_currency}"
-            Text(if (row.type == "exchange") "$source → $target" else source)
-            Text("#${row.source_account_id} → #${row.target_account_id}")
-            row.description?.let { Text(it) }
-            val date = runCatching {
-                Instant.parse(row.created_at).atZone(ZoneId.systemDefault())
-                    .format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
-            }.getOrDefault(row.created_at)
-            Text(date, style = MaterialTheme.typography.bodySmall)
-            Text(row.id, style = MaterialTheme.typography.bodySmall)
+internal fun RecentTransactions(model: TransactionHistoryViewModel, accountId: Long?, hidden: Boolean, open: () -> Unit) {
+    val feed = remember(model, accountId) { model.history(TransactionFilters(accountId = accountId)) }
+    val rows = feed.collectAsLazyPagingItems()
+    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween) {
+        Text("Ostatnie operacje", style = MaterialTheme.typography.titleLarge)
+        TextButton(open) { Text("Historia →") }
+    }
+    when (val state = rows.loadState.refresh) {
+        LoadState.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        is LoadState.Error -> HistoryError(state.error, rows::retry)
+        is LoadState.NotLoading -> if (rows.itemCount == 0) BankPanel {
+            Text("Brak operacji", style = MaterialTheme.typography.titleMedium)
+            Text("Tutaj zobaczysz przelewy i wymiany.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    repeat(minOf(rows.itemCount, 3)) { i -> rows.peek(i)?.let { TransactionCard(it, accountId, hidden) } }
+}
+
+@Composable
+private fun TransactionCard(row: TransactionRow, accountId: Long?, hidden: Boolean = false) {
+    var expanded by rememberSaveable(row.id) { mutableStateOf(false) }
+    val incoming = row.target_account_id == accountId
+    val exchange = row.type == "exchange"
+    val amount = if (incoming) row.target_amount else row.source_amount
+    val currency = if (incoming) row.target_currency else row.source_currency
+    val sign = if (accountId == null) "" else if (incoming) "+" else "−"
+    val date = remember(row.created_at) {
+        runCatching { Instant.parse(row.created_at).atZone(ZoneId.systemDefault())
+            .format(DateTimeFormatter.ofPattern("dd.MM.yyyy · HH:mm")) }.getOrDefault(row.created_at)
+    }
+    Surface(onClick = { expanded = !expanded }, color = MaterialTheme.colorScheme.surface,
+        shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                    Text(if (exchange) "⇄" else if (incoming) "↙" else "↗", Modifier.padding(12.dp), color = MaterialTheme.colorScheme.primary)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(if (exchange) "Wymiana walut" else "Przelew własny", style = MaterialTheme.typography.titleSmall)
+                    Text(date, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(if (hidden) "••••" else "$sign${money(amount)} $currency", style = MaterialTheme.typography.titleSmall)
+            }
+            if (expanded) {
+                HorizontalDivider()
+                Text("#${row.source_account_id} → #${row.target_account_id}")
+                if (exchange && !hidden) Text("${money(row.source_amount)} ${row.source_currency} → ${money(row.target_amount)} ${row.target_currency}")
+                row.description?.let { Text(it) }
+                Text(row.id, style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }

@@ -9,10 +9,11 @@ Nadal rozwijam Veyrę.
 ## Funkcje
 
 - **Pulpit i rachunki** — podgląd salda, tworzenie i nazywanie rachunków w PLN, EUR i USD oraz przenoszenie środków między nimi.
+- **Wygląd portfela** — przewijane rachunki z historią operacji i trzy motywy aplikacji dostępne w ustawieniach: Laguna, Irys i Bursztyn.
 - **Wymiana walut** — podgląd wyceny przed potwierdzeniem wymiany między wybranymi rachunkami.
 - **Kursy i portfel** — kursy referencyjne NBP, wykres historyczny wybranej pary walut i zestawienie udziałów walut w portfelu.
 - **Historia operacji** — wspólna lista przeniesień i wymian z wyszukiwaniem oraz filtrami według daty, typu operacji, waluty i rachunku.
-- **Logowanie** — rejestracja i logowanie za pomocą adresu e-mail i hasła oraz opcjonalny PIN przypisany do urządzenia.
+- **Logowanie** — rejestracja i logowanie za pomocą adresu e-mail i hasła oraz PIN wybierany przy rejestracji i przypisany do urządzenia.
 
 ## Konto demonstracyjne
 
@@ -20,6 +21,7 @@ Konto z przykładowymi rachunkami jest dostępne w środowisku deweloperskim Vey
 
 - **E-mail** `test@demo.example.com`
 - **Hasło** `test`
+- **PIN demonstracyjny** `1234` (po pierwszym logowaniu hasłem na tym telefonie)
 
 ## Specyfikacja
 

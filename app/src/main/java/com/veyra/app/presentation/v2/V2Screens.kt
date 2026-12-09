@@ -12,6 +12,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.veyra.app.presentation.bank.BankPanel
+import com.veyra.app.presentation.bank.SectionHeader
+import com.veyra.app.presentation.bank.SectionTabs
 import com.veyra.app.data.remote.FxAccount
 import java.text.NumberFormat
 import java.util.Locale
@@ -33,6 +36,7 @@ fun money(value: String): String = runCatching { NumberFormat.getNumberInstance(
     back: () -> Unit,
     changed: () -> Unit,
     startWithTransfer: Boolean = false,
+    createOnly: Boolean = false,
     exchange: ((FxAccount, FxAccount, String) -> Unit)? = null
 ) {
     val s by model.state.collectAsStateWithLifecycle()
@@ -43,39 +47,47 @@ fun money(value: String): String = runCatching { NumberFormat.getNumberInstance(
     var amount by rememberSaveable { mutableStateOf("") }; var description by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(Unit) { model.refresh() }
     LaunchedEffect(s.accounts) { changed() }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        TextButton(back) { Text("← Pulpit") }
-        Text("Twoje rachunki", style = MaterialTheme.typography.headlineLarge)
-        PrimaryTabRow(tab) { listOf("Rachunki", "Przenieś", "Historia").forEachIndexed { i, title -> Tab(tab == i, { tab = i }, text = { Text(title) }) } }
+    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        SectionHeader(if (createOnly) "Dodaj rachunek" else listOf("Twoje rachunki", "Przelew własny", "Historia przelewów")[tab], back)
+        if (!createOnly) SectionTabs(listOf("Rachunki", "Przelew", "Historia"), tab) { tab = it }
         if (s.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         s.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }; s.message?.let { Text(it) }
         OutlinedButton(model::refresh, enabled = !s.busy) { Text("Odśwież") }
         when (tab) {
             0 -> {
                 Text("${s.accounts.size} / 20 rachunków", style = MaterialTheme.typography.labelLarge)
-                s.accounts.forEach { a -> ElevatedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!createOnly) s.accounts.forEach { a -> BankPanel(highlight = a.is_default) {
                     Text(accountLabel(a), style = MaterialTheme.typography.titleMedium)
                     Text("${money(a.balance)} ${a.currency}", style = MaterialTheme.typography.headlineSmall)
                     if (a.is_default) Text("Rachunek domyślny", color = MaterialTheme.colorScheme.primary)
                     TextButton({ edit = a.account_id; name = a.name ?: ""; currency = a.currency }, enabled = !s.busy && s.pending == null) { Text("Zmień nazwę") }
-                } } }
-                Text(if (edit == null) "Nowy rachunek" else "Zmień nazwę #$edit", style = MaterialTheme.typography.titleLarge)
-                Row { listOf("PLN", "EUR", "USD").forEach { c -> FilterChip(currency == c, { currency = c }, label = { Text(c) }, enabled = edit == null && !s.busy) } }
-                OutlinedTextField(name, { name = it }, label = { Text("Nazwa rachunku") }, modifier = Modifier.fillMaxWidth(), enabled = !s.busy, singleLine = true)
-                Button({ model.save(currency, name, edit) }, enabled = !s.busy && s.pending == null) { Text(if (edit == null) "Utwórz z saldem 0,00" else "Zapisz nazwę") }
-                if (edit != null) TextButton({ edit = null; name = "" }) { Text("Anuluj edycję") }
+                } }
+                BankPanel {
+                    Text(if (edit == null) "Nowy rachunek" else "Zmień nazwę #$edit", style = MaterialTheme.typography.titleLarge)
+                    Row { listOf("PLN", "EUR", "USD").forEach { c -> FilterChip(currency == c, { currency = c }, label = { Text(c) }, enabled = edit == null && !s.busy) } }
+                    OutlinedTextField(name, { name = it }, label = { Text("Nazwa rachunku") }, modifier = Modifier.fillMaxWidth(), enabled = !s.busy, singleLine = true)
+                    Button({ model.save(currency, name, edit) }, enabled = !s.busy && s.pending == null) { Text(if (edit == null) "Utwórz z saldem 0,00" else "Zapisz nazwę") }
+                    if (edit != null) TextButton({ edit = null; name = "" }) { Text("Anuluj edycję") }
+                }
             }
             1 -> {
-                Text("Między własnymi rachunkami", style = MaterialTheme.typography.titleLarge)
                 val enabled = !s.busy && s.pending == null
-                AccountPicker("Z rachunku", s.accounts, source, enabled) { source = it; target = null }
+                BankPanel(highlight = true) {
+                    AccountPicker("Z rachunku", s.accounts, source, enabled) { source = it; target = null }
+                    s.accounts.find { it.account_id == source }?.let {
+                        Text("Dostępne środki", style = MaterialTheme.typography.labelLarge)
+                        Text("${money(it.balance)} ${it.currency}", style = MaterialTheme.typography.headlineMedium)
+                    }
+                }
                 val a = s.accounts.find { it.account_id == source }
                 val destinations = s.accounts.filter {
                     a != null && it.account_id != a.account_id && (exchange != null || it.currency == a.currency)
                 }
-                AccountPicker("Na rachunek", destinations, target, enabled) { target = it }
                 val b = destinations.find { it.account_id == target }
-                OutlinedTextField(amount, { amount = it }, label = { Text(a?.let { "Kwota w ${it.currency}" } ?: "Kwota") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), enabled = enabled, modifier = Modifier.fillMaxWidth())
+                BankPanel {
+                    AccountPicker("Na rachunek", destinations, target, enabled) { target = it }
+                    OutlinedTextField(amount, { amount = it }, label = { Text(a?.let { "Kwota w ${it.currency}" } ?: "Kwota") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), enabled = enabled, modifier = Modifier.fillMaxWidth())
+                }
                 if (exchange != null && a != null && b != null && a.currency != b.currency) {
                     Text("Przewalutowanie według ostatniego kursu średniego NBP.")
                     Button({ exchange(a, b, amount) }, enabled = enabled) { Text("Przejdź do wyceny") }
@@ -109,31 +121,18 @@ fun money(value: String): String = runCatching { NumberFormat.getNumberInstance(
     OutlinedTextField(value, change, Modifier.fillMaxWidth(), label = { Text(label) }, enabled = enabled, singleLine = true,
         visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = if (pin) KeyboardType.NumberPassword else KeyboardType.Password))
 }
-@Composable fun PinLoginPanel(model: PinViewModel, passwordLogin: () -> Unit) {
-    val s by model.state.collectAsStateWithLifecycle()
-    var pin by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Text("Witaj ponownie", style = MaterialTheme.typography.headlineLarge)
-        Text("Odblokuj dostęp PIN-em tego urządzenia.")
-        SecretField("PIN (6 cyfr)", pin, !s.busy, true) { pin = it }
-        s.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }; s.message?.let { Text(it) }
-        Button({ model.login(pin); pin = "" }, enabled = !s.busy, modifier = Modifier.fillMaxWidth()) { Text("Zaloguj PIN-em") }
-        Text("Logowanie hasłem usuwa lokalny skrót PIN. Poprzednie przypisanie możesz odwołać w Bezpieczeństwie.", style = MaterialTheme.typography.bodySmall)
-        TextButton(passwordLogin, enabled = !s.busy) { Text("Zaloguj hasłem / odzyskaj dostęp") }
-        TextButton(model::forget, enabled = !s.busy) { Text("Zmień użytkownika i usuń przypisanie") }
-    }
-}
 @Composable fun SecurityScreen(model: PinViewModel, back: () -> Unit) {
     val s by model.state.collectAsStateWithLifecycle()
     var password by remember { mutableStateOf("") }; var pin by remember { mutableStateOf("") }; var again by remember { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("Mój telefon") }
     var reset by remember { mutableStateOf(false) }; var revoke by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { model.status() }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        TextButton(back) { Text("← Pulpit") }
-        Text("Bezpieczeństwo", style = MaterialTheme.typography.headlineLarge)
-        Text(if (s.bound) "PIN jest przypisany do tego urządzenia." else "Włącz szybkie logowanie na tym urządzeniu.")
-        Text("PIN ma 6 cyfr. Jego konfigurację potwierdzasz hasłem konta. Wylogowanie usuwa przypisanie; zamknięcie aplikacji je zachowuje.")
+    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        SectionHeader("Bezpieczeństwo", back)
+        BankPanel(highlight = true) {
+            Text(if (s.bound) "PIN jest przypisany do tego urządzenia." else "Włącz szybkie logowanie na tym urządzeniu.")
+            Text("PIN ma 6 cyfr. Jego konfigurację potwierdzasz hasłem konta. Wylogowanie usuwa przypisanie; zamknięcie aplikacji je zachowuje.")
+        }
         s.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }; s.message?.let { Text(it) }
         if (s.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         OutlinedTextField(name, { name = it }, label = { Text("Nazwa urządzenia") }, enabled = !s.busy, modifier = Modifier.fillMaxWidth())

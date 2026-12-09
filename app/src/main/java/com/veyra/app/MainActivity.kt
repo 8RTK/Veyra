@@ -16,6 +16,11 @@ class MainActivity : ComponentActivity() {
     private val accounts: com.veyra.app.presentation.v2.AccountsViewModel by viewModels()
     private val pin: com.veyra.app.presentation.v2.PinViewModel by viewModels()
     private val history: com.veyra.app.presentation.bank.TransactionHistoryViewModel by viewModels()
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) pin.lockDeviceSession()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(

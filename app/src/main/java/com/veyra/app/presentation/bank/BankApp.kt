@@ -11,7 +11,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -21,8 +20,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.res.painterResource
-import com.veyra.app.R
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -33,11 +30,8 @@ import com.veyra.app.presentation.fx.FxScreen
 import com.veyra.app.presentation.v2.AccountsScreen
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import java.text.NumberFormat
-import java.util.Currency
-import java.util.Locale
 
-private val Mint = Color(0xFF8CE6D0)
+private val Mint: Color @Composable get() = MaterialTheme.colorScheme.primary
 
 @Composable
 private fun BankPage(content: @Composable ColumnScope.() -> Unit) {
@@ -49,7 +43,7 @@ private fun BankPage(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun Brand() {
+internal fun Brand() {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(shape = RoundedCornerShape(14.dp), color = Mint) {
             Text("V", Modifier.padding(horizontal = 14.dp, vertical = 8.dp), color = Color(0xFF0A1725),
@@ -83,13 +77,14 @@ fun BankApp(login: LoginViewModel, register: RegisterViewModel, dashboard: Dashb
             Box(Modifier.padding(padding)) {
                 NavHost(nav, startDestination = if (session.authenticated) "home" else if (pinState.bound) "pin" else if (session.expired) "login" else "welcome") {
                     composable("pin") { com.veyra.app.presentation.v2.PinLoginPanel(pin) { nav.navigate("login") } }
-                    listOf("accounts", "transfer").forEach { route ->
+                    listOf("accounts", "transfer", "newAccount").forEach { route ->
                         composable(route) {
                             if (session.authenticated) AccountsScreen(
                                 model = accounts,
                                 back = { nav.popBackStack() },
                                 changed = { fx.refresh(); dashboard.refresh() },
                                 startWithTransfer = route == "transfer",
+                                createOnly = route == "newAccount",
                                 exchange = { source, target, amount ->
                                     fx.prepareTransfer(source, target, amount)
                                     nav.navigate("exchange")
@@ -97,20 +92,13 @@ fun BankApp(login: LoginViewModel, register: RegisterViewModel, dashboard: Dashb
                             )
                         }
                     }
+                    composable("history/{accountId}") { entry ->
+                        if (session.authenticated) TransactionHistory(history, entry.arguments?.getString("accountId")?.toLongOrNull()) { nav.popBackStack() }
+                    }
                     composable("security") { if (session.authenticated) com.veyra.app.presentation.v2.SecurityScreen(pin) { nav.popBackStack() } }
                     composable("welcome") {
                         BankPage {
                             Brand()
-                            Spacer(Modifier.height(28.dp))
-                            Text("Więcej spokoju.\nWięcej możliwości.", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
-                            Text("Twoja codzienność finansowa, w jednym przemyślanym miejscu.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Box(Modifier.fillMaxWidth().height(205.dp).background(
-                                Brush.linearGradient(listOf(Color(0xFF35568D), Color(0xFF18283F), Color(0xFF184D50))),
-                                RoundedCornerShape(28.dp)).padding(28.dp)) {
-                                Text("veyra", color = Mint, fontWeight = FontWeight.Bold)
-                                Text("Przestrzeń dla\nTwoich finansów", Modifier.align(Alignment.CenterStart), fontSize = 24.sp)
-                                Text("◎", Modifier.align(Alignment.BottomEnd), fontSize = 36.sp, color = Mint)
-                            }
                             PrimaryAction("Zaloguj się") { nav.navigate("login") }
                             OutlinedButton({ nav.navigate("register") }, Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(18.dp)) { Text("Utwórz konto") }
                         }
@@ -144,7 +132,9 @@ fun BankApp(login: LoginViewModel, register: RegisterViewModel, dashboard: Dashb
                             LaunchedEffect(Unit) { dashboard.refresh(staleOnly = true) }
                             AccountMenu(state, pin::logout, { nav.navigate("accounts") }, { nav.navigate("security") }) { hideBalance ->
                                 Dashboard(
-                                    state, { dashboard.refresh() }, pin::logout, hideBalance,
+                                    state, { dashboard.refresh() }, hideBalance,
+                                    addAccount = { nav.navigate("newAccount") },
+                                    fullHistory = { nav.navigate("history/${it ?: "all"}") },
                                     openTransfer = { nav.navigate("transfer") },
                                     openExchange = { nav.navigate("exchange") },
                                     openRates = { nav.navigate("rates") },
@@ -164,11 +154,13 @@ private fun AuthForm(registration: Boolean, model: AuthFormViewModel, expired: B
     val state by model.state.collectAsStateWithLifecycle()
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var pinCode by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val submit = {
         focus.clearFocus()
-        model.submit(email, password)
+        model.submit(email, password, pinCode, confirmation)
         password = ""
     }
     BankPage {
@@ -185,7 +177,7 @@ private fun AuthForm(registration: Boolean, model: AuthFormViewModel, expired: B
             PrimaryAction("Przejdź do logowania", onClick = switch)
         } else {
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
-                color = Color(0xFF142033)) {
+                color = MaterialTheme.colorScheme.surface) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(),
                         enabled = !state.loading, singleLine = true, label = { Text("Adres email") },
@@ -200,6 +192,11 @@ private fun AuthForm(registration: Boolean, model: AuthFormViewModel, expired: B
                         trailingIcon = {
                             TextButton({ visible = !visible }) { Text(if (visible) "Ukryj" else "Pokaż") }
                         })
+                    if (registration) {
+                        PinEntry("PIN urządzenia", pinCode, !state.loading) { pinCode = it }
+                        PinEntry("Powtórz PIN", confirmation, !state.loading) { confirmation = it }
+                        Text("Wybierz 6 cyfr do logowania na tym telefonie.", style = MaterialTheme.typography.bodySmall)
+                    }
                     if (registration) Text("Hasło powinno mieć od 12 do 128 znaków.",
                         style = MaterialTheme.typography.bodySmall)
                     state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -224,65 +221,65 @@ private fun AuthForm(registration: Boolean, model: AuthFormViewModel, expired: B
 }
 
 @Composable
+private fun WalletAction(label: String, symbol: String, click: () -> Unit, modifier: Modifier) {
+    Surface(onClick = click, modifier = modifier, shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.padding(vertical = 14.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center) {
+                Text(symbol, fontSize = 23.sp, color = Mint)
+            }
+            Text(label, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+@Composable
+private fun PinEntry(label: String, value: String, enabled: Boolean, update: (String) -> Unit) {
+    OutlinedTextField(value, { if (it.length <= 6 && it.all { digit -> digit in '0'..'9' }) update(it) },
+        Modifier.fillMaxWidth(), enabled = enabled, singleLine = true, label = { Text(label) },
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+        shape = RoundedCornerShape(14.dp))
+}
+
+@Composable
 private fun Dashboard(
     state: DashboardState,
     refresh: () -> Unit,
-    logout: () -> Unit,
     hideBalance: Boolean,
+    addAccount: () -> Unit,
+    fullHistory: (Long?) -> Unit,
     openTransfer: () -> Unit,
     openExchange: () -> Unit,
     openRates: () -> Unit,
     history: TransactionHistoryViewModel
 ) {
-    var tab by remember { mutableStateOf("Pulpit") }
+    var index by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
+    val accounts = state.data?.accounts
     Scaffold(bottomBar = {
-        NavigationBar(containerColor = Color(0xFF101C2C)) {
-            listOf("Pulpit", "Historia", "Profil").forEachIndexed { index, title ->
-                NavigationBarItem(tab == title, {
-                    if (tab != title && title == "Pulpit") refresh()
-                    tab = title
-                }, icon = {
-                    Icon(painterResource(listOf(R.drawable.symbol_home, R.drawable.symbol_history, R.drawable.symbol_person)[index]), contentDescription = null)
-                }, label = { Text(title) })
+        Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WalletAction("Przelew", "↗", openTransfer, Modifier.weight(1f))
+                WalletAction("Wymiana", "⇄", openExchange, Modifier.weight(1f))
+                WalletAction("Kursy walut", "≈", openRates, Modifier.weight(1f))
             }
         }
     }) { padding ->
         Box(Modifier.padding(padding)) {
-            if (tab == "Historia") {
-                TransactionHistory(history)
-                return@Box
-            }
             BankPage {
-                Brand()
-                if (tab == "Profil") {
-                    Text("Twoja przestrzeń", style = MaterialTheme.typography.headlineLarge)
-                    Text(state.data?.user?.email ?: "Pobieranie profilu…")
-                    Text("Identyfikator użytkownika: ${state.data?.user?.id ?: "—"}")
-                    PrimaryAction("Wyloguj się", onClick = logout)
-                } else {
-                    Text("Dzień dobry", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(state.data?.user?.email ?: "Twoje konto", style = MaterialTheme.typography.titleLarge)
-                    Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF304D80), Color(0xFF142B43))), RoundedCornerShape(28.dp))
-                        .padding(26.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Text("DOSTĘPNE ŚRODKI", color = Mint, letterSpacing = 2.sp, fontSize = 11.sp)
-                        val account = state.data?.account
-                        val balance = account?.let {
-                            NumberFormat.getCurrencyInstance(Locale.forLanguageTag("pl-PL")).apply {
-                                currency = Currency.getInstance(it.currency)
-                            }.format(it.balance)
-                        } ?: "—"
-                        Text(if (hideBalance) "••••••" else balance, fontSize = 36.sp, fontWeight = FontWeight.SemiBold)
-                        Text(account?.let { "Konto #${it.id}  /  ${it.currency}" } ?: "Pobieranie konta", color = Color(0xFFBED0E8))
-                    }
-                    if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Mint)
-                    state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    OutlinedButton(refresh, Modifier.fillMaxWidth(), enabled = !state.loading) { Text("Odśwież saldo") }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(openTransfer, Modifier.weight(1f)) { Text("Przelew") }
-                        OutlinedButton(openExchange, Modifier.weight(1f)) { Text("Wymiana") }
-                    }
-                    OutlinedButton(openRates, Modifier.fillMaxWidth()) { Text("Kursy walut") }
-                    OutlinedButton({ tab = "Historia" }, Modifier.fillMaxWidth()) { Text("Historia transakcji") }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Portfel", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
+                    TextButton(refresh, enabled = !state.loading) { Text("Odśwież") }
+                }
+                if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (accounts != null) {
+                    AccountCarousel(accounts, index, { index = it }, hideBalance, addAccount)
+                    val accountId = accounts.getOrNull(index)?.id
+                    RecentTransactions(history, accountId, hideBalance) { fullHistory(accountId) }
                 }
             }
         }

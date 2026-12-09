@@ -37,18 +37,30 @@ abstract class AuthFormViewModel(private val repository: BankRepository, private
     private val mutableState = MutableStateFlow(FormState())
     val state = mutableState.asStateFlow()
     fun reset() { if (!mutableState.value.loading) mutableState.value = FormState() }
-    fun submit(email: String, password: String) {
+    private var pendingEnrollment: String? = null
+    fun submit(email: String, password: String, pin: String = "", confirmation: String = "") {
         if (mutableState.value.loading) return
         val normalized = email.trim()
         val error = validateCredentials(normalized, password, registration)
         if (error != null) { mutableState.value = FormState(error = error); return }
+        if (registration && (!pin.matches(Regex("[0-9]{6}")) || pin != confirmation)) {
+            mutableState.value = FormState(error = "Podaj dwa identyczne PIN-y po 6 cyfr.")
+            return
+        }
         mutableState.value = FormState(loading = true)
         viewModelScope.launch {
             try {
-                if (registration) repository.register(normalized, password) else repository.login(normalized, password)
+                if (registration) {
+                    if (pendingEnrollment != normalized) {
+                        repository.register(normalized, password)
+                        pendingEnrollment = normalized
+                    }
+                    repository.login(normalized, password, pin)
+                    pendingEnrollment = null
+                } else repository.login(normalized, password)
                 mutableState.value = FormState(complete = true)
             } catch (e: CancellationException) { throw e
-            } catch (e: Exception) { mutableState.value = FormState(error = authError(e)) }
+            } catch (e: Exception) { mutableState.value = FormState(error = if (registration && pendingEnrollment == normalized) "Konto utworzone. Ponów przypisanie PIN-u. " + authError(e) else authError(e)) }
         }
     }
 }

@@ -113,19 +113,26 @@ class AccountsViewModel @Inject constructor(private val service: V2Service, priv
         }
     }
 }
-data class PinState(val bound: Boolean = false, val busy: Boolean = false, val devices: List<DeviceStatus> = emptyList(), val error: String? = null, val message: String? = null, val lockedUntil: String? = null)
+data class PinState(val bound: Boolean = false, val busy: Boolean = false, val devices: List<DeviceStatus> = emptyList(), val error: String? = null, val message: String? = null, val lockedUntil: String? = null, val pinLength: Int? = null)
 @HiltViewModel
 class PinViewModel @Inject constructor(private val service: V2Service, private val vault: BindingStore, private val session: SessionStore): ViewModel() {
-    private val mutable = MutableStateFlow(PinState(bound = vault.read() != null)); val state = mutable.asStateFlow()
+    private fun bindingState(message: String? = null): PinState {
+        val binding = vault.read()
+        return PinState(bound = binding != null, message = message, pinLength = binding?.pinLength)
+    }
+    private val mutable = MutableStateFlow(bindingState()); val state = mutable.asStateFlow()
     private var job: Job? = null
-    init { viewModelScope.launch { session.state.collect { job?.cancel(); mutable.update { old -> PinState(bound = vault.read() != null, message = old.message) } } } }
+    init { viewModelScope.launch { session.state.collect { job?.cancel(); mutable.update { old -> bindingState(old.message) } } } }
     private fun run(block: suspend () -> Unit) {
         if (state.value.busy) return
         mutable.update { it.copy(busy = true, error = null, message = null) }
         job = viewModelScope.launch {
             try { block() } catch (e: CancellationException) { throw e }
             catch (e: Exception) { mutable.update { it.copy(error = v2Message(e)) } }
-            finally { mutable.update { it.copy(busy = false, bound = vault.read() != null) } }
+            finally {
+                val binding = vault.read()
+                mutable.update { it.copy(busy = false, bound = binding != null, pinLength = binding?.pinLength) }
+            }
         }
     }
     fun status() = run {
@@ -135,10 +142,12 @@ class PinViewModel @Inject constructor(private val service: V2Service, private v
         mutable.update { it.copy(devices = result.devices, lockedUntil = result.account_locked_until) }
     }
     fun login(pin: String) {
-        if (!pin.matches(Regex("[0-9]{6}"))) { mutable.update { it.copy(error = "PIN musi zawierać 6 cyfr.") }; return }
+        val binding = vault.read() ?: return
+        if (pin.length != 4 && pin.length != 6 || pin.any { it !in '0'..'9' }) return
+        if (binding.pinLength != null && pin.length != binding.pinLength) return
         run {
-            val binding = vault.read() ?: error("Binding missing")
             val token = service.call(false) { service.api.login(PinLogin(binding.id, binding.secret, pin)) }
+            if (binding.pinLength == null) vault.save(LocalBinding(binding.id, binding.secret, pin.length))
             session.open(token)
         }
     }
@@ -150,7 +159,7 @@ class PinViewModel @Inject constructor(private val service: V2Service, private v
             val binding = vault.read()
             try {
                 val result = service.call { if (change) service.api.change(it, checkNotNull(binding).id, ChangePin(password, pin)) else service.api.bind(it, BindDevice(name.trim(), password, pin)) }
-                try { vault.save(LocalBinding(result.device.id, result.device_secret)) }
+                try { vault.save(LocalBinding(result.device.id, result.device_secret, pin.length)) }
                 catch (e: Exception) {
                     vault.clear()
                     runCatching { service.call { service.api.revoke(it, result.device.id) } }
@@ -196,6 +205,10 @@ class PinViewModel @Inject constructor(private val service: V2Service, private v
             mutable.update { it.copy(message = it.message ?: "Wylogowano lokalnie. Serwer nie potwierdził zamknięcia sesji.") }
         }
     }
+    fun lockDeviceSession() {
+        if (session.state.value.authenticated && vault.read() != null) session.close()
+    }
+
     fun forget() {
         job?.cancel(); vault.clear(); session.close()
         mutable.value = PinState(message = "Usunięto lokalne przypisanie. Aktywne urządzenie możesz odwołać po zalogowaniu hasłem.")
