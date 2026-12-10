@@ -15,6 +15,24 @@ import java.lang.reflect.Proxy
 class V2UiTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun draggingTheRateChartChangesTheSelectedDate() {
+        compose.setContent {
+            VeyraTheme {
+                com.veyra.app.presentation.fx.RateChart(
+                    listOf(RatePoint("2026-12-01", "4.20"), RatePoint("2026-12-02", "4.30")), "EUR", "PLN"
+                )
+            }
+        }
+        val chart = compose.onNodeWithContentDescription("Wykres kursu EUR do PLN")
+        val state = androidx.compose.ui.semantics.SemanticsProperties.StateDescription
+        chart.assert(SemanticsMatcher.expectValue(state, "02.12.2026, 4,3000 PLN"))
+        chart.performTouchInput { swipeRight() }
+        chart.performTouchInput { swipeLeft() }
+        chart.assert(SemanticsMatcher.expectValue(state, "01.12.2026, 4,2000 PLN"))
+        chart.performMouseInput { moveTo(centerRight) }
+        chart.assert(SemanticsMatcher.expectValue(state, "02.12.2026, 4,3000 PLN"))
+    }
+
     @Test fun recipientTransferPreviewsDetailsAndFee() {
         val api = Proxy.newProxyInstance(V2Api::class.java.classLoader, arrayOf(V2Api::class.java)) { _, method, _ ->
             if (method.name == "transfers") emptyList<Transfer>() else error("Unexpected API call")
