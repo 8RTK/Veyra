@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextAlign
 import com.veyra.app.presentation.v2.TransferRow
+import com.veyra.app.presentation.v2.AmountKeypad
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -236,27 +237,6 @@ private fun time(value: String): String = runCatching { Instant.parse(value).atZ
             Text("Kalendarz przypomni Ci o wymianie raz w miesiącu. Kurs sprawdzisz i zatwierdzisz w aplikacji.")
             val pair = if (source != null && target != null) " ${source.currency} → ${target.currency}" else ""
             com.veyra.app.presentation.v2.MonthlyReminder(enabled, "Wymiana$pair w Veyra")
-        }
-    }
-}
-
-@Composable private fun AmountKeypad(value: String, enabled: Boolean, change: (String) -> Unit) {
-    val normalized = value.replace('.', ',')
-    for (row in listOf("123", "456", "789", ",0⌫")) {
-        Row(Modifier.fillMaxWidth()) {
-            for (key in row) {
-                TextButton(onClick = {
-                    val next = when (key) {
-                        '⌫' -> normalized.dropLast(1)
-                        ',' -> if (normalized.isEmpty()) "0," else "$normalized,"
-                        else -> if (normalized == "0") key.toString() else normalized + key
-                    }
-                    if (key == '⌫' || next.matches(Regex("[0-9]{1,7}(,[0-9]{0,2})?"))) change(next)
-                }, enabled = enabled, modifier = Modifier.weight(1f).heightIn(min = 68.dp)
-                    .semantics { if (key == '⌫') contentDescription = "Usuń ostatnią cyfrę" }) {
-                    Text(key.toString(), style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onSurface)
-                }
-            }
         }
     }
 }

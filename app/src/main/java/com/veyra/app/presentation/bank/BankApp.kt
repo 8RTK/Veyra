@@ -28,6 +28,7 @@ import androidx.navigation.compose.*
 import com.veyra.app.presentation.auth.*
 import com.veyra.app.presentation.fx.FxScreen
 import com.veyra.app.presentation.v2.AccountsScreen
+import com.veyra.app.presentation.v2.RecipientTransferScreen
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -77,14 +78,12 @@ fun BankApp(login: LoginViewModel, register: RegisterViewModel, dashboard: Dashb
             Box(Modifier.padding(padding)) {
                 NavHost(nav, startDestination = if (session.authenticated) "home" else if (pinState.bound) "pin" else if (session.expired) "login" else "welcome") {
                     composable("pin") { com.veyra.app.presentation.v2.PinLoginPanel(pin) { nav.navigate("login") } }
-                    listOf("accounts", "transfer/{sourceId}", "newAccount").forEach { route ->
-                        composable(route) { entry ->
+                    listOf("accounts", "newAccount").forEach { route ->
+                        composable(route) {
                             if (session.authenticated) AccountsScreen(
                                 model = accounts,
                                 back = { nav.popBackStack() },
                                 changed = { fx.refresh(); dashboard.refresh() },
-                                startWithTransfer = route.startsWith("transfer/"),
-                                initialSource = entry.arguments?.getString("sourceId")?.toLongOrNull(),
                                 createOnly = route == "newAccount",
                                 exchange = { source, target, amount ->
                                     fx.prepareTransfer(source, target, amount)
@@ -92,6 +91,11 @@ fun BankApp(login: LoginViewModel, register: RegisterViewModel, dashboard: Dashb
                                 }
                             )
                         }
+                    }
+                    composable("transfer/{sourceId}") { entry ->
+                        if (session.authenticated) RecipientTransferScreen(
+                            accounts, entry.arguments?.getString("sourceId")?.toLongOrNull()
+                        ) { nav.popBackStack() }
                     }
                     composable("history/{accountId}") { entry ->
                         if (session.authenticated) TransactionHistory(history, entry.arguments?.getString("accountId")?.toLongOrNull()) { nav.popBackStack() }

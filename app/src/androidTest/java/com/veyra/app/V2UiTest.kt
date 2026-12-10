@@ -14,6 +14,31 @@ import java.lang.reflect.Proxy
 /** UI-only test; no production API or user data. */
 class V2UiTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun recipientTransferPreviewsDetailsAndFee() {
+        val api = Proxy.newProxyInstance(V2Api::class.java.classLoader, arrayOf(V2Api::class.java)) { _, method, _ ->
+            if (method.name == "transfers") emptyList<Transfer>() else error("Unexpected API call")
+        } as V2Api
+        val fx = Proxy.newProxyInstance(FxRepository::class.java.classLoader, arrayOf(FxRepository::class.java)) { _, method, _ ->
+            if (method.name == "accounts") listOf(FxAccount(1, "PLN", "100.00", "Główny")) else error("Unexpected API call")
+        } as FxRepository
+        val session = SessionStore()
+        lateinit var model: AccountsViewModel
+        compose.runOnUiThread { model = AccountsViewModel(V2Service(api, session), fx, session); session.open("ui-test") }
+        compose.setContent { VeyraTheme { RecipientTransferScreen(model, 1L) {} } }
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Główny", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        val review = compose.onNodeWithText("Sprawdź dane przelewu")
+        review.assertIsNotEnabled()
+        compose.onNodeWithText("Imię i nazwisko lub nazwa firmy").performScrollTo().performTextInput("Odbiorca testowy")
+        compose.onNodeWithText("Na rachunek · 26 cyfr").performScrollTo().performTextInput("74000000000000000000000001")
+        compose.onNodeWithText("Kwota w PLN").performScrollTo().performTextInput("20,00")
+        compose.onNodeWithText("Tytuł przelewu").performScrollTo().performTextInput("Test")
+        compose.onNodeWithText("Natychmiastowy").performScrollTo().performClick()
+        review.assertIsEnabled().performClick()
+        compose.onNodeWithText("Podgląd przelewu").assertExists()
+        compose.onNode(hasText("Razem · 25,00 PLN") and hasAnyAncestor(isDialog())).assertIsDisplayed()
+    }
+
     @Test fun exchangeShortcutShowsOnlyTheExchangeAndUpdatesTheEstimate() {
         val repo = Proxy.newProxyInstance(FxRepository::class.java.classLoader, arrayOf(FxRepository::class.java)) { _, method, _ ->
             when (method.name) {
@@ -68,13 +93,14 @@ class V2UiTest {
             }
         }
         compose.waitUntil(5000) { compose.onAllNodesWithText("Główny", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Przelew").performClick()
+        compose.onNodeWithText("Przenieś środki").performClick()
         compose.waitUntil(5000) { compose.onAllNodesWithContentDescription("Kwota w PLN").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Wybierz rachunek").performScrollTo().performClick()
         compose.onNodeWithText("Wakacje", substring = true).performClick()
         compose.onNodeWithText("Całe saldo").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Kwota w PLN").assert(hasText("100,00"))
-        compose.onNodeWithContentDescription("Kwota w PLN").performScrollTo().performTextReplacement("12,50")
+        repeat(6) { compose.onNodeWithContentDescription("Usuń ostatnią cyfrę").performScrollTo().performClick() }
+        for (key in "12,50") compose.onNodeWithText(key.toString()).performScrollTo().performClick()
         compose.onNodeWithText("Przejdź do potwierdzenia").performClick()
         compose.onNodeWithText("Potwierdź przeniesienie").assertExists()
         compose.onNodeWithText("12,50 PLN").assertExists()

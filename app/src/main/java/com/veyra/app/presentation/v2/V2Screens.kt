@@ -2,9 +2,7 @@ package com.veyra.app.presentation.v2
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -16,8 +14,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -51,40 +47,29 @@ fun money(value: String): String = runCatching { NumberFormat.getNumberInstance(
     model: AccountsViewModel,
     back: () -> Unit,
     changed: () -> Unit,
-    startWithTransfer: Boolean = false,
-    initialSource: Long? = null,
     createOnly: Boolean = false,
     exchange: ((FxAccount, FxAccount, String) -> Unit)? = null
 ) {
     val s by model.state.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableIntStateOf(if (startWithTransfer) 1 else 0) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     var name by rememberSaveable { mutableStateOf("") }; var currency by rememberSaveable { mutableStateOf("PLN") }
     var edit by rememberSaveable { mutableStateOf<Long?>(null) }
-    var source by rememberSaveable { mutableStateOf(initialSource) }; var target by rememberSaveable { mutableStateOf<Long?>(null) }
+    var source by rememberSaveable { mutableStateOf<Long?>(null) }; var target by rememberSaveable { mutableStateOf<Long?>(null) }
     var amount by rememberSaveable { mutableStateOf("") }; var description by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(Unit) { model.refresh() }
     LaunchedEffect(s.accounts) { changed() }
     if (tab == 1) {
-        val goBack = { if (startWithTransfer) back() else tab = 0 }
-        androidx.activity.compose.BackHandler(!startWithTransfer && s.pending == null, goBack)
+        val goBack = { tab = 0 }
+        androidx.activity.compose.BackHandler(s.pending == null, goBack)
         val a = s.accounts.find { it.account_id == source }
         val destinations = s.accounts.filter { a != null && it.account_id != source && (exchange != null || it.currency == a.currency) }
         val b = destinations.find { it.account_id == target }
         val convert = a != null && b != null && a.currency != b.currency
         val enabled = !s.busy && s.pending == null
-        val focus = remember { FocusRequester() }
         val keyboard = LocalSoftwareKeyboardController.current
-        var opened by remember { mutableStateOf(false) }
         var options by rememberSaveable { mutableStateOf(false) }
         LaunchedEffect(s.accounts) {
             if (a == null) source = (s.accounts.firstOrNull { it.is_default } ?: s.accounts.firstOrNull())?.account_id
-        }
-        LaunchedEffect(enabled, a?.account_id) {
-            if (enabled && a != null && !opened) {
-                opened = true
-                focus.requestFocus()
-                keyboard?.show()
-            }
         }
         Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 20.dp, vertical = 8.dp)) {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -93,15 +78,9 @@ fun money(value: String): String = runCatching { NumberFormat.getNumberInstance(
                 Text("Przenieś środki", style = MaterialTheme.typography.headlineMedium)
                 Spacer(Modifier.height(4.dp))
                 TransferRow("Z rachunku", s.accounts, a, enabled, { source = it; if (target == it) target = null }) {
-                    Box(contentAlignment = Alignment.CenterEnd) {
-                        if (amount.isEmpty()) Text("0,00", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        BasicTextField(amount, { amount = it }, Modifier.width(110.dp).focusRequester(focus)
-                            .semantics { contentDescription = "Kwota w ${a?.currency.orEmpty()}" },
-                            enabled = enabled, singleLine = true,
-                            textStyle = MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.End),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                    }
+                    Text(amount.ifEmpty { "0,00" },
+                        Modifier.semantics { contentDescription = "Kwota w ${a?.currency.orEmpty()}" },
+                        style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.End)
                 }
                 TransferRow("Na rachunek", destinations, b, enabled, { target = it }) {
                     if (b != null && !convert) Text("+${money(amount.replace(',', '.').ifBlank { "0" })}", style = MaterialTheme.typography.titleLarge)
@@ -111,6 +90,7 @@ fun money(value: String): String = runCatching { NumberFormat.getNumberInstance(
                     TextButton({ options = !options }) { Text(if (options) "Ukryj opcje" else "Więcej opcji") }
                 }
                 if (convert) Text("Kurs średni NBP · prowizja 0,00 ${a?.currency.orEmpty()}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Column { AmountKeypad(amount, enabled && a != null) { amount = it } }
                 if (options) {
                     if (!convert) OutlinedTextField(description, { description = it.take(200) }, Modifier.fillMaxWidth(), enabled = enabled, label = { Text("Notatka (opcjonalnie)") })
                     MonthlyReminder(enabled, "Przenieś środki w Veyra")
@@ -128,7 +108,7 @@ fun money(value: String): String = runCatching { NumberFormat.getNumberInstance(
         }
     } else Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SectionHeader(if (createOnly) "Dodaj rachunek" else listOf("Twoje rachunki", "Przelew własny", "Historia przelewów")[tab], back)
-        if (!createOnly) SectionTabs(listOf("Rachunki", "Przelew", "Historia"), tab) { tab = it }
+        if (!createOnly) SectionTabs(listOf("Rachunki", "Przenieś środki", "Historia"), tab) { tab = it }
         if (s.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         s.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }; s.message?.let { Text(it) }
         OutlinedButton(model::refresh, enabled = !s.busy) { Text("Odśwież") }
