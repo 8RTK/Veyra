@@ -77,13 +77,14 @@ fun BankApp(login: LoginViewModel, register: RegisterViewModel, dashboard: Dashb
             Box(Modifier.padding(padding)) {
                 NavHost(nav, startDestination = if (session.authenticated) "home" else if (pinState.bound) "pin" else if (session.expired) "login" else "welcome") {
                     composable("pin") { com.veyra.app.presentation.v2.PinLoginPanel(pin) { nav.navigate("login") } }
-                    listOf("accounts", "transfer", "newAccount").forEach { route ->
-                        composable(route) {
+                    listOf("accounts", "transfer/{sourceId}", "newAccount").forEach { route ->
+                        composable(route) { entry ->
                             if (session.authenticated) AccountsScreen(
                                 model = accounts,
                                 back = { nav.popBackStack() },
                                 changed = { fx.refresh(); dashboard.refresh() },
-                                startWithTransfer = route == "transfer",
+                                startWithTransfer = route.startsWith("transfer/"),
+                                initialSource = entry.arguments?.getString("sourceId")?.toLongOrNull(),
                                 createOnly = route == "newAccount",
                                 exchange = { source, target, amount ->
                                     fx.prepareTransfer(source, target, amount)
@@ -135,7 +136,7 @@ fun BankApp(login: LoginViewModel, register: RegisterViewModel, dashboard: Dashb
                                     state, { dashboard.refresh() }, hideBalance,
                                     addAccount = { nav.navigate("newAccount") },
                                     fullHistory = { nav.navigate("history/${it ?: "all"}") },
-                                    openTransfer = { nav.navigate("transfer") },
+                                    openTransfer = { nav.navigate("transfer/${it ?: "default"}") },
                                     openExchange = { nav.navigate("exchange") },
                                     openRates = { nav.navigate("rates") },
                                     history = history
@@ -250,7 +251,7 @@ private fun Dashboard(
     hideBalance: Boolean,
     addAccount: () -> Unit,
     fullHistory: (Long?) -> Unit,
-    openTransfer: () -> Unit,
+    openTransfer: (Long?) -> Unit,
     openExchange: () -> Unit,
     openRates: () -> Unit,
     history: TransactionHistoryViewModel
@@ -261,7 +262,7 @@ private fun Dashboard(
         Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                WalletAction("Przelew", "↗", openTransfer, Modifier.weight(1f))
+                WalletAction("Przelew", "↗", { openTransfer(accounts?.getOrNull(index)?.id) }, Modifier.weight(1f))
                 WalletAction("Wymiana", "⇄", openExchange, Modifier.weight(1f))
                 WalletAction("Kursy walut", "≈", openRates, Modifier.weight(1f))
             }

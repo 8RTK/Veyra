@@ -1,12 +1,17 @@
 package com.veyra.app.presentation.fx
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.style.TextAlign
+import com.veyra.app.presentation.v2.TransferRow
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -54,7 +59,11 @@ private fun time(value: String): String = runCatching { Instant.parse(value).atZ
     LaunchedEffect(Unit) { model.refresh() }
     var tab by rememberSaveable { mutableIntStateOf(if (startWithExchange) 1 else 0) }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = 600.dp).fillMaxSize().imePadding().padding(horizontal = 20.dp),
+        if (tab == 1) {
+            val leave = { if (startWithExchange) back() else tab = 0 }
+            androidx.activity.compose.BackHandler(!startWithExchange && s.quote == null, leave)
+            ExchangeForm(s, model, leave)
+        } else Column(Modifier.widthIn(max = 600.dp).fillMaxSize().imePadding().padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Spacer(Modifier.height(4.dp))
             SectionHeader(listOf("Kursy walut", "Wymiana walut", "Historia wymian")[tab], back)
@@ -93,38 +102,7 @@ private fun time(value: String): String = runCatching { Instant.parse(value).atZ
                                 TextButton({ model.pair(s.counter, s.base) }) { Text("⇄ Odwróć parę") }
                                 CurrencyChoice("Waluta docelowa", s.counter, s.base) { model.pair(s.base, it) }
                             }
-                        } else if (tab == 1) {
-                            Notice(s.accountError, model::refresh)
-                            val enabled = !s.busy && !s.uncertain
-                            val sourceAccounts = s.accounts.orEmpty().filter { it.currency == s.source }
-                            val targetAccounts = s.accounts.orEmpty().filter { it.currency == s.target }
-                            BankPanel(highlight = true) {
-                                CurrencyChoice("Z konta", s.source, s.target, enabled) { model.form(source = it) }
-                                com.veyra.app.presentation.v2.AccountPicker("Rachunek źródłowy", sourceAccounts, s.sourceId, enabled) { model.selectAccounts(it, s.targetId) }
-                                OutlinedTextField(s.amount, { model.form(amount = it) }, Modifier.fillMaxWidth(), enabled = enabled, label = { Text("Kwota w ${s.source}") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                                Text("Dostępne na rachunku: ${sourceAccounts.find { it.account_id == s.sourceId }?.let { number(it.balance) } ?: "—"} ${s.source}")
-                            }
-                            TextButton({ model.form(source = s.target, target = s.source) }, enabled = enabled) { Text("⇄ Odwróć waluty") }
-                            BankPanel {
-                                CurrencyChoice("Na konto", s.target, s.source, enabled) { model.form(target = it) }
-                                com.veyra.app.presentation.v2.AccountPicker("Rachunek docelowy", targetAccounts, s.targetId, enabled) { model.selectAccounts(s.sourceId, it) }
-                            }
-                            if (sourceAccounts.isEmpty() || targetAccounts.isEmpty()) Text("Utwórz rachunek potrzebnej waluty w Menu → Konto.")
-                            Notice(s.error)
-                            Button(model::requestQuote, Modifier.fillMaxWidth(), enabled = enabled && s.sourceId != null && s.targetId != null) { Text(if (s.busy) "Pobieranie…" else "Sprawdź wycenę") }
-                            s.success?.let { result -> ElevatedCard { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Wymiana zakończona", style = MaterialTheme.typography.titleLarge)
-                                Text("Otrzymano ${number(result.quote.target_amount)} ${result.quote.target_currency}")
-                                Text("Numer operacji: ${result.id}")
-                            } } }
                             PortfolioCard(s)
-                            Text("Twoje rachunki", style = MaterialTheme.typography.titleLarge)
-                            currencies.forEach { currency ->
-                                ElevatedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(18.dp)) {
-                                    Text(currency, style = MaterialTheme.typography.labelLarge)
-                                    Text(s.accounts?.let { accounts -> number(accounts.filter { it.currency == currency }.fold(BigDecimal.ZERO) { sum, a -> sum + a.balance.toBigDecimal() }.toPlainString()) } ?: "—", style = MaterialTheme.typography.headlineMedium)
-                                } }
-                            }
                         } else {
                             Text("Przeciągnij w dół, aby odświeżyć.", style = MaterialTheme.typography.bodySmall)
                             Notice(s.historyError, { model.loadHistory(true) })
@@ -163,6 +141,123 @@ private fun time(value: String): String = runCatching { Instant.parse(value).atZ
                 if (!s.uncertain && !s.busy) TextButton(model::dismissQuote) { Text("Wróć do formularza") }
             }
         } }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun ExchangeForm(s: FxState, model: FxViewModel, back: () -> Unit) {
+    var optionsOpen by rememberSaveable { mutableStateOf(false) }
+    val accounts = s.accounts.orEmpty()
+    val source = accounts.find { it.account_id == s.sourceId }
+        ?: accounts.firstOrNull { it.currency == s.source } ?: accounts.firstOrNull()
+    val destinations = accounts.filter { it.currency != source?.currency }
+    val target = destinations.find { it.account_id == s.targetId }
+        ?: destinations.firstOrNull { it.currency == s.target } ?: destinations.firstOrNull()
+    val enabled = !s.busy && !s.uncertain && s.quote == null
+    LaunchedEffect(source, target, enabled) {
+        if (enabled && source != null && target != null &&
+            (s.sourceId != source.account_id || s.targetId != target.account_id)) {
+            model.selectAccounts(source.account_id, target.account_id)
+        }
+    }
+    val amount = parseFxAmount(s.amount)
+    val rates = s.rates?.rates_in_pln
+    val from = rates?.get(source?.currency)?.toBigDecimalOrNull()
+    val to = rates?.get(target?.currency)?.toBigDecimalOrNull()
+    val rate = if (from != null && to != null && to.signum() > 0) from.divide(to, 8, RoundingMode.HALF_EVEN) else null
+    Column(Modifier.widthIn(max = 540.dp).fillMaxSize().padding(horizontal = 20.dp, vertical = 8.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            TextButton(back) { Text("← Wróć") }
+            Text("Wymiana walut", style = MaterialTheme.typography.headlineMedium)
+            if (rate != null) Text("1 ${source?.currency} ≈ ${number(rate.setScale(4, RoundingMode.HALF_EVEN).toPlainString(), 4)} ${target?.currency}",
+                color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+            val canSwap = source != null && target != null
+            // Overlap the two cards with the button's 48 dp touch target, leaving a 4 dp seam.
+            Column(verticalArrangement = Arrangement.spacedBy(if (canSwap) (-22).dp else 4.dp)) {
+                TransferRow("Sprzedajesz", accounts, source, enabled, { id ->
+                    val next = accounts.first { it.account_id == id }
+                    val other = target?.takeIf { it.currency != next.currency } ?: accounts.firstOrNull { it.currency != next.currency }
+                    model.selectAccounts(id, other?.account_id)
+                }) {
+                    Text(s.amount.ifEmpty { "0,00" }, Modifier.semantics { contentDescription = "Kwota w ${source?.currency.orEmpty()}" },
+                        style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.End)
+                }
+                if (canSwap) {
+                    Box(Modifier.fillMaxWidth().zIndex(1f), contentAlignment = Alignment.Center) {
+                        IconButton(onClick = { model.selectAccounts(target.account_id, source.account_id) },
+                            enabled = enabled, modifier = Modifier.size(48.dp)
+                            .semantics { contentDescription = "Odwróć wymianę" }) {
+                            Surface(Modifier.size(32.dp), shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("⇅", color = MaterialTheme.colorScheme.primary,
+                                        style = MaterialTheme.typography.titleMedium)
+                                }
+                            }
+                        }
+                    }
+                }
+                TransferRow("Kupujesz", destinations, target, enabled, { model.selectAccounts(source?.account_id, it) }) {
+                    val estimate = if (amount != null && rate != null) amount.multiply(rate).setScale(2, RoundingMode.HALF_EVEN) else null
+                    Text(estimate?.let { "≈ ${number(it.toPlainString())}" } ?: "—", style = MaterialTheme.typography.titleLarge)
+                }
+            }
+            if (source != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                for (preset in listOf("50", "100", "200")) {
+                    FilterChip(selected = s.amount == preset, onClick = { model.form(amount = preset) },
+                        enabled = enabled, label = { Text("$preset ${source.currency}") })
+                }
+            }
+            Column { AmountKeypad(s.amount, enabled) { model.form(amount = it) } }
+            if (s.accounts == null && s.accountError == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (s.accounts != null && target == null) Text("Do wymiany potrzebujesz rachunków w dwóch walutach.")
+            Notice(s.accountError, model::refresh)
+            Notice(s.error)
+            s.success?.let { result -> BankPanel {
+                Text("Wymiana zakończona", style = MaterialTheme.typography.titleMedium)
+                Text("Otrzymano ${number(result.quote.target_amount)} ${result.quote.target_currency}")
+                Text("Numer operacji: ${result.id}", style = MaterialTheme.typography.bodySmall)
+            } }
+        }
+        TextButton({ optionsOpen = true }, modifier = Modifier.align(Alignment.CenterHorizontally), enabled = enabled) {
+            Text("Opcje wymiany")
+        }
+        Button(model::requestQuote, Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            enabled = enabled && amount != null && source != null && target != null && source.account_id == s.sourceId && target.account_id == s.targetId) {
+            Text(if (s.busy) "Pobieranie…" else "Sprawdź wycenę")
+        }
+    }
+    if (optionsOpen) ModalBottomSheet(onDismissRequest = { optionsOpen = false }) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Wymiana cykliczna", style = MaterialTheme.typography.headlineSmall)
+            Text("Kalendarz przypomni Ci o wymianie raz w miesiącu. Kurs sprawdzisz i zatwierdzisz w aplikacji.")
+            val pair = if (source != null && target != null) " ${source.currency} → ${target.currency}" else ""
+            com.veyra.app.presentation.v2.MonthlyReminder(enabled, "Wymiana$pair w Veyra")
+        }
+    }
+}
+
+@Composable private fun AmountKeypad(value: String, enabled: Boolean, change: (String) -> Unit) {
+    val normalized = value.replace('.', ',')
+    for (row in listOf("123", "456", "789", ",0⌫")) {
+        Row(Modifier.fillMaxWidth()) {
+            for (key in row) {
+                TextButton(onClick = {
+                    val next = when (key) {
+                        '⌫' -> normalized.dropLast(1)
+                        ',' -> if (normalized.isEmpty()) "0," else "$normalized,"
+                        else -> if (normalized == "0") key.toString() else normalized + key
+                    }
+                    if (key == '⌫' || next.matches(Regex("[0-9]{1,7}(,[0-9]{0,2})?"))) change(next)
+                }, enabled = enabled, modifier = Modifier.weight(1f).heightIn(min = 68.dp)
+                    .semantics { if (key == '⌫') contentDescription = "Usuń ostatnią cyfrę" }) {
+                    Text(key.toString(), style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
     }
 }
 

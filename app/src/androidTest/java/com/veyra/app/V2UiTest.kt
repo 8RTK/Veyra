@@ -14,6 +14,36 @@ import java.lang.reflect.Proxy
 /** UI-only test; no production API or user data. */
 class V2UiTest {
     @get:Rule val compose = createComposeRule()
+    @Test fun exchangeShortcutShowsOnlyTheExchangeAndUpdatesTheEstimate() {
+        val repo = Proxy.newProxyInstance(FxRepository::class.java.classLoader, arrayOf(FxRepository::class.java)) { _, method, _ ->
+            when (method.name) {
+                "accounts" -> listOf(FxAccount(1, "PLN", "100.00"), FxAccount(2, "EUR", "0.00"))
+                "rates" -> FxRates("2026-12-01", "A", "NBP", mapOf("PLN" to "1", "EUR" to "4"), "")
+                else -> error("Unexpected API call")
+            }
+        } as FxRepository
+        lateinit var model: com.veyra.app.presentation.fx.FxViewModel
+        compose.runOnUiThread { model = com.veyra.app.presentation.fx.FxViewModel(repo, SessionStore()) }
+        compose.setContent { VeyraTheme { com.veyra.app.presentation.fx.FxScreen(model, true) {} } }
+        compose.waitUntil(10000) { compose.onAllNodesWithContentDescription("Kwota w PLN").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Historia").assertDoesNotExist()
+        compose.onNodeWithText("Twoje rachunki").assertDoesNotExist()
+        for (digit in "40") compose.onNodeWithText(digit.toString()).assertIsDisplayed().performClick()
+        compose.onNodeWithText(",").performClick()
+        compose.onNodeWithText("5").performClick()
+        compose.onNodeWithContentDescription("Kwota w PLN").assert(hasText("40,5"))
+        repeat(2) { compose.onNodeWithContentDescription("Usuń ostatnią cyfrę").performClick() }
+        compose.onNodeWithText("≈ 10,00").assertExists()
+        compose.onNodeWithText("100 PLN").performClick()
+        compose.onNodeWithContentDescription("Kwota w PLN").assert(hasText("100"))
+        compose.onNodeWithText("≈ 25,00").assertExists()
+        compose.onNodeWithText("Sprawdź wycenę").assertIsEnabled()
+        compose.onNodeWithContentDescription("Odwróć wymianę").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Kwota w EUR").assertExists()
+        compose.onNodeWithText("Opcje wymiany").performClick()
+        compose.onNodeWithText("Wymiana cykliczna").assertIsDisplayed()
+        compose.onNodeWithText("Dodaj comiesięczne przypomnienie w kalendarzu").assertIsDisplayed()
+    }
     @Test fun accountsAndTransferConfirmation() {
         val rows = listOf(
             FxAccount(1, "PLN", "100.00", "Główny", true),
@@ -38,19 +68,20 @@ class V2UiTest {
             }
         }
         compose.waitUntil(5000) { compose.onAllNodesWithText("Główny", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Przenieś").performClick()
-        compose.onAllNodesWithText("Wybierz rachunek")[0].performScrollTo().performClick()
-        compose.onNodeWithText("Główny", substring = true).performClick()
+        compose.onNodeWithText("Przelew").performClick()
+        compose.waitUntil(5000) { compose.onAllNodesWithContentDescription("Kwota w PLN").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Wybierz rachunek").performScrollTo().performClick()
         compose.onNodeWithText("Wakacje", substring = true).performClick()
-        compose.onNodeWithText("Kwota w PLN").performScrollTo().performTextInput("12,50")
-        compose.onNodeWithText("Przejdź do potwierdzenia").performScrollTo().performClick()
+        compose.onNodeWithText("Całe saldo").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Kwota w PLN").assert(hasText("100,00"))
+        compose.onNodeWithContentDescription("Kwota w PLN").performScrollTo().performTextReplacement("12,50")
+        compose.onNodeWithText("Przejdź do potwierdzenia").performClick()
         compose.onNodeWithText("Potwierdź przeniesienie").assertExists()
         compose.onNodeWithText("12,50 PLN").assertExists()
         compose.onNodeWithText("Anuluj").performClick()
         compose.onNodeWithText("Wakacje", substring = true).performScrollTo().performClick()
         compose.onNodeWithText("Dolarowy", substring = true).performClick()
-        compose.onNodeWithText("Przejdź do wyceny").performScrollTo().performClick()
+        compose.onNodeWithText("Przejdź do wyceny").performClick()
         compose.runOnIdle {
             org.junit.Assert.assertEquals(Triple(1L, 3L, "12,50"), exchange)
             session.close()
