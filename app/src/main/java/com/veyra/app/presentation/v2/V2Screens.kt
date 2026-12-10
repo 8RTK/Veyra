@@ -1,6 +1,12 @@
 package com.veyra.app.presentation.v2
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
@@ -8,6 +14,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -26,8 +34,12 @@ fun money(value: String): String = runCatching { NumberFormat.getNumberInstance(
     Column {
         Text(title, style = MaterialTheme.typography.labelLarge)
         Box {
-            OutlinedButton({ expanded = true }, enabled = enabled && accounts.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text(accounts.find { it.account_id == selected }?.let(::accountLabel) ?: "Wybierz rachunek") }
-            DropdownMenu(expanded, { expanded = false }) { accounts.forEach { account -> DropdownMenuItem(text = { Text("${accountLabel(account)}\n${money(account.balance)} ${account.currency}") }, onClick = { expanded = false; choose(account.account_id) }) } }
+            OutlinedButton({ expanded = true }, enabled = enabled && accounts.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+                val account = accounts.find { it.account_id == selected }
+                account?.let { CurrencyFlag(it.currency); Spacer(Modifier.width(8.dp)) }
+                Text(account?.let(::accountLabel) ?: "Wybierz rachunek")
+            }
+            DropdownMenu(expanded, { expanded = false }) { accounts.forEach { account -> DropdownMenuItem(leadingIcon = { CurrencyFlag(account.currency) }, text = { Text("${accountLabel(account)}\n${money(account.balance)} ${account.currency}") }, onClick = { expanded = false; choose(account.account_id) }) } }
         }
     }
 }
@@ -35,21 +47,68 @@ fun money(value: String): String = runCatching { NumberFormat.getNumberInstance(
     model: AccountsViewModel,
     back: () -> Unit,
     changed: () -> Unit,
-    startWithTransfer: Boolean = false,
     createOnly: Boolean = false,
     exchange: ((FxAccount, FxAccount, String) -> Unit)? = null
 ) {
     val s by model.state.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableIntStateOf(if (startWithTransfer) 1 else 0) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     var name by rememberSaveable { mutableStateOf("") }; var currency by rememberSaveable { mutableStateOf("PLN") }
     var edit by rememberSaveable { mutableStateOf<Long?>(null) }
     var source by rememberSaveable { mutableStateOf<Long?>(null) }; var target by rememberSaveable { mutableStateOf<Long?>(null) }
     var amount by rememberSaveable { mutableStateOf("") }; var description by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(Unit) { model.refresh() }
     LaunchedEffect(s.accounts) { changed() }
-    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    if (tab == 1) {
+        val goBack = { tab = 0 }
+        androidx.activity.compose.BackHandler(s.pending == null, goBack)
+        val a = s.accounts.find { it.account_id == source }
+        val destinations = s.accounts.filter { a != null && it.account_id != source && (exchange != null || it.currency == a.currency) }
+        val b = destinations.find { it.account_id == target }
+        val convert = a != null && b != null && a.currency != b.currency
+        val enabled = !s.busy && s.pending == null
+        val keyboard = LocalSoftwareKeyboardController.current
+        var options by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(s.accounts) {
+            if (a == null) source = (s.accounts.firstOrNull { it.is_default } ?: s.accounts.firstOrNull())?.account_id
+        }
+        Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 20.dp, vertical = 8.dp)) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(goBack) { Text("←  Wróć") }
+                Text("Przenieś środki", style = MaterialTheme.typography.headlineMedium)
+                Spacer(Modifier.height(4.dp))
+                TransferRow("Z rachunku", s.accounts, a, enabled, { source = it; if (target == it) target = null }) {
+                    Text(amount.ifEmpty { "0,00" },
+                        Modifier.semantics { contentDescription = "Kwota w ${a?.currency.orEmpty()}" },
+                        style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.End)
+                }
+                TransferRow("Na rachunek", destinations, b, enabled, { target = it }) {
+                    if (b != null && !convert) Text("+${money(amount.replace(',', '.').ifBlank { "0" })}", style = MaterialTheme.typography.titleLarge)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton({ if (a != null) amount = a.balance.replace('.', ',') }, enabled = enabled && a != null) { Text("Całe saldo") }
+                    TextButton({ options = !options }) { Text(if (options) "Ukryj opcje" else "Więcej opcji") }
+                }
+                if (convert) Text("Kurs średni NBP · prowizja 0,00 ${a?.currency.orEmpty()}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Column { AmountKeypad(amount, enabled && a != null) { amount = it } }
+                if (options) {
+                    if (!convert) OutlinedTextField(description, { description = it.take(200) }, Modifier.fillMaxWidth(), enabled = enabled, label = { Text("Notatka (opcjonalnie)") })
+                    MonthlyReminder(enabled, "Przenieś środki w Veyra")
+                }
+                s.error?.let { Text(it, color = MaterialTheme.colorScheme.error); TextButton(model::refresh) { Text("Odśwież") } }
+                s.message?.let { Text(it) }
+            }
+            Button({
+                keyboard?.hide()
+                if (convert) exchange?.invoke(a, b, amount)
+                else model.prepare(source, target, amount, description)
+            }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = enabled && b != null && com.veyra.app.presentation.fx.parseFxAmount(amount) != null) {
+                Text(if (convert) "Przejdź do wyceny" else "Przejdź do potwierdzenia")
+            }
+        }
+    } else Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SectionHeader(if (createOnly) "Dodaj rachunek" else listOf("Twoje rachunki", "Przelew własny", "Historia przelewów")[tab], back)
-        if (!createOnly) SectionTabs(listOf("Rachunki", "Przelew", "Historia"), tab) { tab = it }
+        if (!createOnly) SectionTabs(listOf("Rachunki", "Przenieś środki", "Historia"), tab) { tab = it }
         if (s.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         s.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }; s.message?.let { Text(it) }
         OutlinedButton(model::refresh, enabled = !s.busy) { Text("Odśwież") }
@@ -68,32 +127,6 @@ fun money(value: String): String = runCatching { NumberFormat.getNumberInstance(
                     OutlinedTextField(name, { name = it }, label = { Text("Nazwa rachunku") }, modifier = Modifier.fillMaxWidth(), enabled = !s.busy, singleLine = true)
                     Button({ model.save(currency, name, edit) }, enabled = !s.busy && s.pending == null) { Text(if (edit == null) "Utwórz z saldem 0,00" else "Zapisz nazwę") }
                     if (edit != null) TextButton({ edit = null; name = "" }) { Text("Anuluj edycję") }
-                }
-            }
-            1 -> {
-                val enabled = !s.busy && s.pending == null
-                BankPanel(highlight = true) {
-                    AccountPicker("Z rachunku", s.accounts, source, enabled) { source = it; target = null }
-                    s.accounts.find { it.account_id == source }?.let {
-                        Text("Dostępne środki", style = MaterialTheme.typography.labelLarge)
-                        Text("${money(it.balance)} ${it.currency}", style = MaterialTheme.typography.headlineMedium)
-                    }
-                }
-                val a = s.accounts.find { it.account_id == source }
-                val destinations = s.accounts.filter {
-                    a != null && it.account_id != a.account_id && (exchange != null || it.currency == a.currency)
-                }
-                val b = destinations.find { it.account_id == target }
-                BankPanel {
-                    AccountPicker("Na rachunek", destinations, target, enabled) { target = it }
-                    OutlinedTextField(amount, { amount = it }, label = { Text(a?.let { "Kwota w ${it.currency}" } ?: "Kwota") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), enabled = enabled, modifier = Modifier.fillMaxWidth())
-                }
-                if (exchange != null && a != null && b != null && a.currency != b.currency) {
-                    Text("Przewalutowanie według ostatniego kursu średniego NBP.")
-                    Button({ exchange(a, b, amount) }, enabled = enabled) { Text("Przejdź do wyceny") }
-                } else {
-                    OutlinedTextField(description, { description = it }, label = { Text("Opis (opcjonalnie)") }, enabled = enabled, modifier = Modifier.fillMaxWidth())
-                    Button({ model.prepare(source, target, amount, description) }, enabled = enabled) { Text("Przejdź do potwierdzenia") }
                 }
             }
             2 -> {
@@ -117,6 +150,47 @@ fun money(value: String): String = runCatching { NumberFormat.getNumberInstance(
         }
     }, confirmButton = { TextButton(model::confirm, enabled = !s.busy) { Text(if (s.uncertain) "Sprawdź wynik ponownie" else "Potwierdzam") } }, dismissButton = { if (!s.uncertain) TextButton(model::dismiss, enabled = !s.busy) { Text("Anuluj") } }) }
 }
+@Composable internal fun TransferRow(label: String, accounts: List<FxAccount>, selected: FxAccount?, enabled: Boolean,
+    choose: (Long) -> Unit, amount: @Composable () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.weight(1f)) {
+                Column(Modifier.fillMaxWidth().clickable(enabled && accounts.isNotEmpty()) { expanded = true }) {
+                    Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        selected?.let { CurrencyFlag(it.currency) }
+                        Text(selected?.let { (it.name ?: it.currency) + " ▾" } ?: "Wybierz rachunek",
+                            style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    selected?.let { Text("Saldo ${money(it.balance)} ${it.currency}", style = MaterialTheme.typography.bodySmall) }
+                }
+                DropdownMenu(expanded, { expanded = false }) {
+                    accounts.forEach { account ->
+                        DropdownMenuItem(leadingIcon = { CurrencyFlag(account.currency) }, text = { Text("${accountLabel(account)}\n${money(account.balance)} ${account.currency}") },
+                            onClick = { expanded = false; choose(account.account_id) })
+                    }
+                }
+            }
+            amount()
+        }
+    }
+}
+
+@Composable internal fun MonthlyReminder(enabled: Boolean, eventTitle: String) {
+    val context = LocalContext.current
+    var unavailable by remember { mutableStateOf(false) }
+    TextButton(onClick = {
+        val intent = android.content.Intent(android.content.Intent.ACTION_INSERT, android.provider.CalendarContract.Events.CONTENT_URI)
+            .putExtra(android.provider.CalendarContract.Events.TITLE, eventTitle)
+            .putExtra(android.provider.CalendarContract.Events.RRULE, "FREQ=MONTHLY")
+        try { context.startActivity(intent) }
+        catch (_: android.content.ActivityNotFoundException) { unavailable = true }
+    }, enabled = enabled) { Text("Dodaj comiesięczne przypomnienie w kalendarzu") }
+    if (unavailable) Text("Brak aplikacji kalendarza na urządzeniu.", style = MaterialTheme.typography.bodySmall)
+}
+
 @Composable private fun SecretField(label: String, value: String, enabled: Boolean, pin: Boolean = false, change: (String) -> Unit) {
     OutlinedTextField(value, change, Modifier.fillMaxWidth(), label = { Text(label) }, enabled = enabled, singleLine = true,
         visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = if (pin) KeyboardType.NumberPassword else KeyboardType.Password))

@@ -17,34 +17,31 @@ class FxFlowTest {
         compose.onNodeWithText("Adres email").performTextInput(email)
         compose.onNodeWithText("Hasło").performTextInput(password)
         compose.onNodeWithText("Zaloguj się").performScrollTo().performClick()
-        waitFor("Odśwież saldo")
-        compose.onNodeWithText("Kursy walut").performScrollTo().performClick()
-        waitFor("Kursy referencyjne NBP")
+        waitFor("Portfel")
+        compose.onNodeWithText("Kursy walut").performClick()
+        waitFor("Notowania")
         compose.onNodeWithText("1R").performScrollTo().performClick()
-        val selected = kotlinx.coroutines.runBlocking {
+        kotlinx.coroutines.runBlocking {
             val retrofit = retrofit2.Retrofit.Builder().baseUrl(BuildConfig.API_BASE_URL).addConverterFactory(retrofit2.converter.gson.GsonConverterFactory.create()).build()
             val token = retrofit.create(com.veyra.app.data.remote.BankApi::class.java).login(com.veyra.app.data.remote.Credentials(email, password))
             val auth = "Bearer ${token.token}"
             val api = retrofit.create(com.veyra.app.data.remote.FxApi::class.java)
-            var rows = api.accounts(auth)
+            val rows = api.accounts(auth)
             if (rows.none { it.currency == "EUR" }) {
                 retrofit.create(com.veyra.app.data.remote.V2Api::class.java).create(auth, com.veyra.app.data.remote.NewAccount("EUR", "Test EUR"))
-                rows = api.accounts(auth)
             }
-            rows.first { it.currency == "PLN" } to rows.first { it.currency == "EUR" }
         }
         // Refresh data after creating the target account through the test fixture.
         compose.onNodeWithText("← Wróć").performClick()
-        compose.onNodeWithText("Wymiana").performScrollTo().performClick()
-        compose.onAllNodesWithText("Wybierz rachunek")[0].performScrollTo().performClick()
-        compose.onNodeWithText(com.veyra.app.presentation.v2.accountLabel(selected.first), substring = true).performClick()
-        compose.onNodeWithText("Wybierz rachunek").performScrollTo().performClick()
-        compose.onNodeWithText(com.veyra.app.presentation.v2.accountLabel(selected.second), substring = true).performClick()
-        compose.onNodeWithText("Kwota w PLN").performScrollTo().performTextInput("1,00")
-        compose.onNodeWithText("Sprawdź wycenę").performScrollTo().performClick()
+        compose.onNodeWithText("Wymiana").performClick()
+        compose.waitUntil(20000) { compose.onAllNodesWithContentDescription("Kwota w PLN").fetchSemanticsNodes().isNotEmpty() }
+        for (key in "1,00") compose.onNodeWithText(key.toString()).performClick()
+        compose.onNodeWithText("Sprawdź wycenę").performClick()
         waitFor("Potwierdzam wymianę")
         compose.onNodeWithText("Potwierdzam wymianę").performScrollTo().performClick()
         waitFor("Wymiana zakończona")
+        compose.onNodeWithText("← Wróć").performScrollTo().performClick()
+        compose.onNodeWithText("Kursy walut").performClick()
         compose.onNodeWithText("Historia", substring = false).performClick()
         waitFor("PLN → EUR")
         compose.onAllNodesWithText("PLN → EUR")[0].assertExists()
