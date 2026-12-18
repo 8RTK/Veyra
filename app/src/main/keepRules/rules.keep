@@ -10,3 +10,10 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
+
+# Gson snapshots must remain readable after an app update.
+-keep class com.veyra.app.domain.repository.BankOverview { *; }
+-keep class com.veyra.app.domain.repository.BankAccount { *; }
+-keep class com.veyra.app.domain.repository.BankUser { *; }
+-keep class com.veyra.app.data.remote.TransactionPage { *; }
+-keep class com.veyra.app.data.remote.TransactionRow { *; }

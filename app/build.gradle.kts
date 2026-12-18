@@ -58,6 +58,10 @@ android {
     }
 }
 
+ksp {
+    arg("room.schemaLocation", file("schemas").absolutePath)
+}
+
 dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     implementation(libs.hilt.android)

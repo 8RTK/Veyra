@@ -1,5 +1,11 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
-    <cloud-backup><exclude domain="sharedpref" path="veyra_device.xml" /></cloud-backup>
-    <device-transfer><exclude domain="sharedpref" path="veyra_device.xml" /></device-transfer>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="veyra_device.xml" />
+        <exclude domain="database" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="veyra_device.xml" />
+        <exclude domain="database" path="." />
+    </device-transfer>
 </data-extraction-rules>
