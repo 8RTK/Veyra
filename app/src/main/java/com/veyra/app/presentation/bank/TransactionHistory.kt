@@ -12,8 +12,8 @@ import androidx.compose.ui.unit.dp
 import androidx.paging.*
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.veyra.app.data.remote.TransactionRow
+import com.veyra.app.presentation.v2.accountErrorMessage
 import com.veyra.app.presentation.v2.money
-import com.veyra.app.presentation.v2.v2Message
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -161,7 +161,7 @@ private fun HistoryChips(
 @Composable
 private fun HistoryError(error: Throwable, retry: () -> Unit) {
     Text(
-        (error as? Exception)?.let(::v2Message) ?: "Nie udało się pobrać historii.",
+        (error as? Exception)?.let(::accountErrorMessage) ?: "Nie udało się pobrać historii.",
         color = MaterialTheme.colorScheme.error,
     )
     TextButton(retry) { Text("Spróbuj ponownie") }

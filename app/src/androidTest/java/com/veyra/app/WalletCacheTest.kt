@@ -9,7 +9,7 @@ import com.veyra.app.core.SessionStore
 import com.veyra.app.data.local.WalletCache
 import com.veyra.app.data.local.WalletDatabase
 import com.veyra.app.data.local.WalletSnapshot
-import com.veyra.app.presentation.v2.V2Failure
+import com.veyra.app.data.remote.AccountRequestFailure
 import com.veyra.app.data.remote.TokenDto
 import com.veyra.app.data.remote.TransactionPage
 import com.veyra.app.data.remote.TransactionRow
@@ -116,7 +116,7 @@ class WalletCacheTest {
                     .exceptionOrNull() is IOException
             )
         }
-        val denied = V2Failure("invalid_token", 401, null)
+        val denied = AccountRequestFailure("invalid_token", 401, null)
         assertEquals(
             denied,
             runCatching { cache.transactions(query) { throw denied } }.exceptionOrNull(),

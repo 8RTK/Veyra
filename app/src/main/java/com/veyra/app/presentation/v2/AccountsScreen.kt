@@ -14,6 +14,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.veyra.app.data.remote.FxAccount
+import com.veyra.app.domain.model.parseTransactionAmount
 import com.veyra.app.presentation.bank.BankPanel
 import com.veyra.app.presentation.bank.SectionHeader
 import com.veyra.app.presentation.bank.SectionTabs
@@ -134,10 +135,7 @@ fun AccountsScreen(
                     else model.prepare(source, target, amount, description)
                 },
                 Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                enabled =
-                    enabled &&
-                        b != null &&
-                        com.veyra.app.presentation.fx.parseFxAmount(amount) != null,
+                enabled = enabled && b != null && parseTransactionAmount(amount) != null,
             ) {
                 Text(if (convert) "Przejdź do wyceny" else "Przejdź do potwierdzenia")
             }

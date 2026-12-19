@@ -5,25 +5,14 @@ import androidx.lifecycle.viewModelScope
 import com.veyra.app.core.SessionStore
 import com.veyra.app.data.remote.*
 import com.veyra.app.data.repository.*
+import com.veyra.app.domain.model.parseTransactionAmount
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.math.BigDecimal
 import java.time.*
 import java.util.UUID
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
-
-private val amountPattern = Regex("[0-9]+(\\.[0-9]{1,2})?")
-private val maxAmount = BigDecimal("1000000")
-
-fun parseFxAmount(text: String): BigDecimal? =
-    text
-        .trim()
-        .replace(',', '.')
-        .takeIf { it.matches(amountPattern) }
-        ?.toBigDecimalOrNull()
-        ?.takeIf { it > BigDecimal.ZERO && it <= maxAmount }
 
 data class FxState(
     val accounts: List<FxAccount>? = null,
@@ -206,7 +195,7 @@ constructor(private val repository: FxRepository, private val session: SessionSt
             mutable.update { it.copy(error = "Wybierz dwa rachunki w różnych walutach.") }
             return
         }
-        val amount = parseFxAmount(s.amount)
+        val amount = parseTransactionAmount(s.amount)
         if (amount == null) {
             mutable.update {
                 it.copy(error = "Podaj kwotę od 0,01 do 1 000 000,00 (maks. 2 miejsca).")

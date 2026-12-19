@@ -23,7 +23,7 @@ data class PinState(
 class PinViewModel
 @Inject
 constructor(
-    private val service: V2Service,
+    private val service: AccountDeviceService,
     private val vault: BindingStore,
     private val session: SessionStore,
 ) : ViewModel() {
@@ -55,7 +55,7 @@ constructor(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    mutable.update { it.copy(error = v2Message(e)) }
+                    mutable.update { it.copy(error = accountErrorMessage(e)) }
                 } finally {
                     val binding = vault.read()
                     mutable.update {
@@ -146,7 +146,7 @@ constructor(
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                if (e !is V2Failure || e.status >= 500) {
+                if (e !is AccountRequestFailure || e.status >= 500) {
                     if (change) vault.clear()
                     mutable.update {
                         it.copy(

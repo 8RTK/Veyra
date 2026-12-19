@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.veyra.app.core.*
 import com.veyra.app.data.remote.*
 import com.veyra.app.data.repository.FxRepository
-import com.veyra.app.presentation.fx.parseFxAmount
+import com.veyra.app.domain.model.parseTransactionAmount
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
 import javax.inject.Inject
@@ -29,7 +29,7 @@ data class AccountsState(
 class AccountsViewModel
 @Inject
 constructor(
-    private val service: V2Service,
+    private val service: AccountDeviceService,
     private val fx: FxRepository,
     private val session: SessionStore,
 ) : ViewModel() {
@@ -61,7 +61,7 @@ constructor(
                     throw e
                 } catch (e: Exception) {
                     if (session.state.value.generation == generation)
-                        mutable.update { it.copy(error = v2Message(e)) }
+                        mutable.update { it.copy(error = accountErrorMessage(e)) }
                 } finally {
                     if (session.state.value.generation == generation)
                         mutable.update { it.copy(busy = false) }
@@ -120,7 +120,7 @@ constructor(
         if (state.value.busy || state.value.pending != null) return
         val a = state.value.accounts.find { it.account_id == source }
         val b = state.value.accounts.find { it.account_id == target }
-        val parsed = parseFxAmount(amount)
+        val parsed = parseTransactionAmount(amount)
         if (
             a == null ||
                 b == null ||
@@ -180,14 +180,14 @@ constructor(
                 throw e
             } catch (e: Exception) {
                 if (state.value.pending == null) throw e
-                val unknown = e !is V2Failure || e.status >= 500
+                val unknown = e !is AccountRequestFailure || e.status >= 500
                 mutable.update {
                     it.copy(
                         uncertain = unknown,
                         pending = if (unknown) pending else null,
                         error =
                             if (unknown) "Wynik nieznany. Sprawdź ponownie tę samą operację."
-                            else v2Message(e),
+                            else accountErrorMessage(e),
                     )
                 }
             }

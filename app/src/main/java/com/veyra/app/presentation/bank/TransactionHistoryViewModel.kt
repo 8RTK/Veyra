@@ -3,8 +3,8 @@ package com.veyra.app.presentation.bank
 import androidx.lifecycle.ViewModel
 import androidx.paging.*
 import com.veyra.app.core.SessionStore
+import com.veyra.app.data.remote.AccountDeviceService
 import com.veyra.app.data.remote.TransactionRow
-import com.veyra.app.presentation.v2.V2Service
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -21,7 +21,8 @@ data class TransactionFilters(
 @HiltViewModel
 class TransactionHistoryViewModel
 @Inject
-constructor(private val service: V2Service, private val session: SessionStore) : ViewModel() {
+constructor(private val service: AccountDeviceService, private val session: SessionStore) :
+    ViewModel() {
     fun history(
         filters: TransactionFilters
     ): kotlinx.coroutines.flow.Flow<PagingData<TransactionRow>> {
