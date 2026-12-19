@@ -13,8 +13,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation.compose.*
-import com.veyra.app.presentation.auth.*
 
 @Composable
 internal fun BankPage(content: @Composable ColumnScope.() -> Unit) {

@@ -10,8 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation.compose.*
-import com.veyra.app.presentation.auth.*
 
 @Composable
 private fun WalletAction(label: String, symbol: String, click: () -> Unit, modifier: Modifier) {
