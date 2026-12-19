@@ -1,0 +1,155 @@
+package com.veyra.app.presentation.v2
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.veyra.app.presentation.bank.BankPanel
+import com.veyra.app.presentation.bank.SectionHeader
+
+@Composable
+private fun SecretField(
+    label: String,
+    value: String,
+    enabled: Boolean,
+    pin: Boolean = false,
+    change: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value,
+        change,
+        Modifier.fillMaxWidth(),
+        label = { Text(label) },
+        enabled = enabled,
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions =
+            KeyboardOptions(
+                keyboardType = if (pin) KeyboardType.NumberPassword else KeyboardType.Password
+            ),
+    )
+}
+
+@Composable
+fun SecurityScreen(model: PinViewModel, back: () -> Unit) {
+    val s by model.state.collectAsStateWithLifecycle()
+    var password by remember { mutableStateOf("") }
+    var pin by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("Mój telefon") }
+    var reset by remember { mutableStateOf(false) }
+    var revoke by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { model.status() }
+    Column(
+        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        SectionHeader("Bezpieczeństwo", back)
+        BankPanel(highlight = true) {
+            Text(
+                if (s.bound) "PIN jest przypisany do tego urządzenia."
+                else "Włącz szybkie logowanie na tym urządzeniu."
+            )
+            Text(
+                "PIN ma 6 cyfr. Jego konfigurację potwierdzasz hasłem konta. Wylogowanie usuwa przypisanie; zamknięcie aplikacji je zachowuje."
+            )
+        }
+        s.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        s.message?.let { Text(it) }
+        if (s.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        OutlinedTextField(
+            name,
+            { name = it },
+            label = { Text("Nazwa urządzenia") },
+            enabled = !s.busy,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        SecretField("Hasło konta", password, !s.busy) { password = it }
+        SecretField("Nowy PIN", pin, !s.busy, true) { pin = it }
+        SecretField("Powtórz PIN", again, !s.busy, true) { again = it }
+        Button(
+            {
+                model.configure(name, password, pin, again, s.bound)
+                password = ""
+                pin = ""
+                again = ""
+            },
+            enabled = !s.busy,
+        ) {
+            Text(if (s.bound) "Zmień PIN" else "Włącz PIN")
+        }
+        Text("Przypisane urządzenia", style = MaterialTheme.typography.titleLarge)
+        s.lockedUntil?.let { Text("Blokada prób konta do: $it") }
+        OutlinedButton(model::status, enabled = !s.busy) { Text("Odśwież urządzenia") }
+        s.devices.forEach { d ->
+            ElevatedCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(d.name, style = MaterialTheme.typography.titleMedium)
+                    Text(if (d.active) "Aktywne • ważne do ${d.expires_at}" else "Nieaktywne")
+                    d.locked_until?.let { Text("Blokada do: $it") }
+                    if (d.active)
+                        TextButton({ revoke = d.id }, enabled = !s.busy) {
+                            Text("Odwołaj urządzenie")
+                        }
+                }
+            }
+        }
+        OutlinedButton({ reset = true }, enabled = !s.busy) {
+            Text("Resetuj wszystkie przypisania")
+        }
+    }
+    if (reset)
+        AlertDialog(
+            onDismissRequest = {
+                reset = false
+                password = ""
+            },
+            title = { Text("Odwołać wszystkie urządzenia?") },
+            text = { SecretField("Hasło konta", password, !s.busy) { password = it } },
+            confirmButton = {
+                TextButton({
+                    model.reset(password)
+                    password = ""
+                    reset = false
+                }) {
+                    Text("Odwołaj wszystkie")
+                }
+            },
+            dismissButton = {
+                TextButton({
+                    reset = false
+                    password = ""
+                }) {
+                    Text("Anuluj")
+                }
+            },
+        )
+    revoke?.let { id ->
+        AlertDialog(
+            onDismissRequest = { revoke = null },
+            title = { Text("Odwołać urządzenie?") },
+            text = {
+                Text(
+                    "Logowanie jego PIN-em przestanie działać. Odwołanie tego telefonu zakończy bieżącą sesję."
+                )
+            },
+            confirmButton = {
+                TextButton({
+                    model.revoke(id)
+                    revoke = null
+                }) {
+                    Text("Odwołaj")
+                }
+            },
+            dismissButton = { TextButton({ revoke = null }) { Text("Anuluj") } },
+        )
+    }
+}
