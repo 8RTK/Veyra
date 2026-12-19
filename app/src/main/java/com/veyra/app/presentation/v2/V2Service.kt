@@ -1,11 +1,9 @@
 package com.veyra.app.presentation.v2
 
-import com.google.gson.JsonParser
 import com.veyra.app.core.*
-import com.veyra.app.data.remote.*
+import com.veyra.app.data.remote.V2Api
+import com.veyra.app.data.remote.parseErrorDetail
 import javax.inject.Inject
-import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.*
 import retrofit2.HttpException
 
 class V2Failure(val code: String, val status: Int, val retry: String?) : Exception()
@@ -51,8 +49,10 @@ class V2Service @Inject constructor(val api: V2Api, private val session: Session
 
     private fun details(error: HttpException): String =
         runCatching {
+                // Session rejection and error mapping both inspect the same response.
                 val body = error.response()?.errorBody()?.source()?.peek()?.readUtf8()
-                JsonParser.parseString(body).asJsonObject["detail"].asString
+                parseErrorDetail(body)?.asString
             }
-            .getOrDefault("")
+            .getOrNull()
+            .orEmpty()
 }
