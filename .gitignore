@@ -12,20 +12,32 @@
 *.log
 .gradle
 .kotlin/
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
+local.properties
 .DS_Store
-/build
 /captures
 .externalNativeBuild
 .cxx
-local.properties
 
-# Keep the root README as the public Markdown documentation.
+# Keep only the root README in version control
 *.[mM][dD]
+*.[mM][dD][xX]
+*.[mM][aA][rR][kK][dD][oO][wW][nN]
 !/README.md
+
+# Local credentials, signing material and generated artifacts
+key.properties
+keystore.properties
+*.p12
+*.pfx
+*.key
+*.pem
+google-services.json
+*.apk
+*.aab
+*.apks
+*.hprof
+*.py[cod]
+.venv*/
+.coverage
+.ruff_cache/
+.mypy_cache/
