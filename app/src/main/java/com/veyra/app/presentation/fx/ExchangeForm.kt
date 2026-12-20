@@ -10,11 +10,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.veyra.app.R
 import com.veyra.app.domain.model.parseTransactionAmount
 import com.veyra.app.presentation.bank.BankPanel
 import com.veyra.app.presentation.v2.AmountKeypad
@@ -62,8 +64,8 @@ internal fun ExchangeForm(s: FxState, model: FxViewModel, back: () -> Unit) {
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            TextButton(back) { Text("← Wróć") }
-            Text("Wymiana walut", style = MaterialTheme.typography.headlineMedium)
+            TextButton(back) { Text(stringResource(R.string.back_arrow)) }
+            Text(stringResource(R.string.exchange), style = MaterialTheme.typography.headlineMedium)
             if (rate != null)
                 Text(
                     "1 ${source?.currency} ≈ ${formatFxNumber(rate.setScale(4, RoundingMode.HALF_EVEN).toPlainString(), 4)} ${target?.currency}",
@@ -160,12 +162,15 @@ internal fun ExchangeForm(s: FxState, model: FxViewModel, back: () -> Unit) {
             if (s.accounts == null && s.accountError == null)
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             if (s.accounts != null && target == null)
-                Text("Do wymiany potrzebujesz rachunków w dwóch walutach.")
+                Text(stringResource(R.string.exchange_requires_accounts))
             FxNotice(s.accountError, model::refresh)
             FxNotice(s.error)
             s.success?.let { result ->
                 BankPanel {
-                    Text("Wymiana zakończona", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(R.string.exchange_complete),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
                     Text(
                         "Otrzymano ${formatFxNumber(result.quote.target_amount)} ${result.quote.target_currency}"
                     )
@@ -178,7 +183,7 @@ internal fun ExchangeForm(s: FxState, model: FxViewModel, back: () -> Unit) {
             modifier = Modifier.align(Alignment.CenterHorizontally),
             enabled = enabled,
         ) {
-            Text("Opcje wymiany")
+            Text(stringResource(R.string.exchange_options))
         }
         Button(
             model::requestQuote,
@@ -200,10 +205,11 @@ internal fun ExchangeForm(s: FxState, model: FxViewModel, back: () -> Unit) {
                 Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Wymiana cykliczna", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "Kalendarz przypomni Ci o wymianie raz w miesiącu. Kurs sprawdzisz i zatwierdzisz w aplikacji."
+                    stringResource(R.string.recurring_exchange),
+                    style = MaterialTheme.typography.headlineSmall,
                 )
+                Text(stringResource(R.string.recurring_exchange_hint))
                 val pair =
                     if (source != null && target != null) " ${source.currency} → ${target.currency}"
                     else ""

@@ -8,11 +8,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.veyra.app.R
 import com.veyra.app.data.remote.FxAccount
 import com.veyra.app.domain.model.parseTransactionAmount
 import com.veyra.app.presentation.bank.BankPanel
@@ -64,8 +66,11 @@ fun AccountsScreen(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                TextButton(goBack) { Text("←  Wróć") }
-                Text("Przenieś środki", style = MaterialTheme.typography.headlineMedium)
+                TextButton(goBack) { Text(stringResource(R.string.accounts_back)) }
+                Text(
+                    stringResource(R.string.transfer_funds),
+                    style = MaterialTheme.typography.headlineMedium,
+                )
                 Spacer(Modifier.height(4.dp))
                 TransferRow(
                     "Z rachunku",
@@ -98,7 +103,7 @@ fun AccountsScreen(
                         { if (a != null) amount = a.balance.replace('.', ',') },
                         enabled = enabled && a != null,
                     ) {
-                        Text("Całe saldo")
+                        Text(stringResource(R.string.full_balance))
                     }
                     TextButton({ options = !options }) {
                         Text(if (options) "Ukryj opcje" else "Więcej opcji")
@@ -118,13 +123,13 @@ fun AccountsScreen(
                             { description = it.take(200) },
                             Modifier.fillMaxWidth(),
                             enabled = enabled,
-                            label = { Text("Notatka (opcjonalnie)") },
+                            label = { Text(stringResource(R.string.optional_note)) },
                         )
                     MonthlyReminder(enabled, "Przenieś środki w Veyra")
                 }
                 s.error?.let {
                     Text(it, color = MaterialTheme.colorScheme.error)
-                    TextButton(model::refresh) { Text("Odśwież") }
+                    TextButton(model::refresh) { Text(stringResource(R.string.refresh)) }
                 }
                 s.message?.let { Text(it) }
             }
@@ -158,7 +163,9 @@ fun AccountsScreen(
             if (s.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             s.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             s.message?.let { Text(it) }
-            OutlinedButton(model::refresh, enabled = !s.busy) { Text("Odśwież") }
+            OutlinedButton(model::refresh, enabled = !s.busy) {
+                Text(stringResource(R.string.refresh))
+            }
             when (tab) {
                 0 -> {
                     Text(
@@ -175,7 +182,7 @@ fun AccountsScreen(
                                 )
                                 if (a.is_default)
                                     Text(
-                                        "Rachunek domyślny",
+                                        stringResource(R.string.default_account),
                                         color = MaterialTheme.colorScheme.primary,
                                     )
                                 TextButton(
@@ -186,7 +193,7 @@ fun AccountsScreen(
                                     },
                                     enabled = !s.busy && s.pending == null,
                                 ) {
-                                    Text("Zmień nazwę")
+                                    Text(stringResource(R.string.rename))
                                 }
                             }
                         }
@@ -208,7 +215,7 @@ fun AccountsScreen(
                         OutlinedTextField(
                             name,
                             { name = it },
-                            label = { Text("Nazwa rachunku") },
+                            label = { Text(stringResource(R.string.account_name)) },
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !s.busy,
                             singleLine = true,
@@ -224,12 +231,12 @@ fun AccountsScreen(
                                 edit = null
                                 name = ""
                             }) {
-                                Text("Anuluj edycję")
+                                Text(stringResource(R.string.cancel_edit))
                             }
                     }
                 }
                 2 -> {
-                    if (s.history.isEmpty() && !s.busy) Text("Brak przeniesień.")
+                    if (s.history.isEmpty() && !s.busy) Text(stringResource(R.string.no_transfers))
                     s.history.forEach { row ->
                         ElevatedCard(Modifier.fillMaxWidth()) {
                             Column(
@@ -259,14 +266,16 @@ fun AccountsScreen(
                         }
                     }
                     if (s.more)
-                        TextButton(model::more, enabled = !s.busy) { Text("Wczytaj kolejne") }
+                        TextButton(model::more, enabled = !s.busy) {
+                            Text(stringResource(R.string.load_more))
+                        }
                 }
             }
         }
     s.pending?.let { pending ->
         AlertDialog(
             onDismissRequest = model::dismiss,
-            title = { Text("Potwierdź przeniesienie") },
+            title = { Text(stringResource(R.string.confirm_transfer)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -285,7 +294,10 @@ fun AccountsScreen(
                 }
             },
             dismissButton = {
-                if (!s.uncertain) TextButton(model::dismiss, enabled = !s.busy) { Text("Anuluj") }
+                if (!s.uncertain)
+                    TextButton(model::dismiss, enabled = !s.busy) {
+                        Text(stringResource(R.string.cancel))
+                    }
             },
         )
     }

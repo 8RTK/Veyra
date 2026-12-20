@@ -5,12 +5,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.*
+import com.veyra.app.R
 import com.veyra.app.presentation.auth.*
 import com.veyra.app.presentation.fx.FxScreen
 import com.veyra.app.presentation.fx.FxViewModel
@@ -99,13 +101,15 @@ fun BankApp(
                     composable("welcome") {
                         BankPage {
                             Brand()
-                            PrimaryAction("Zaloguj się") { nav.navigate("login") }
+                            PrimaryAction(stringResource(R.string.sign_in)) {
+                                nav.navigate("login")
+                            }
                             OutlinedButton(
                                 { nav.navigate("register") },
                                 Modifier.fillMaxWidth().height(56.dp),
                                 shape = RoundedCornerShape(18.dp),
                             ) {
-                                Text("Utwórz konto")
+                                Text(stringResource(R.string.create_account))
                             }
                         }
                     }

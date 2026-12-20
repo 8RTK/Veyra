@@ -7,8 +7,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.veyra.app.R
 import com.veyra.app.data.remote.FxAccount
 
 @Composable
@@ -101,8 +103,11 @@ internal fun MonthlyReminder(enabled: Boolean, eventTitle: String) {
         },
         enabled = enabled,
     ) {
-        Text("Dodaj comiesięczne przypomnienie w kalendarzu")
+        Text(stringResource(R.string.add_calendar_reminder))
     }
     if (unavailable)
-        Text("Brak aplikacji kalendarza na urządzeniu.", style = MaterialTheme.typography.bodySmall)
+        Text(
+            stringResource(R.string.calendar_unavailable),
+            style = MaterialTheme.typography.bodySmall,
+        )
 }

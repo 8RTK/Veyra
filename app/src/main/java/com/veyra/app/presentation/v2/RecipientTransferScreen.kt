@@ -10,9 +10,11 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.veyra.app.R
 import com.veyra.app.domain.model.parseTransactionAmount
 import com.veyra.app.presentation.bank.BankPanel
 import com.veyra.app.presentation.bank.SectionHeader
@@ -69,7 +71,7 @@ internal fun RecipientTransferScreen(
                             title.isNotBlank() &&
                             !day.isBefore(LocalDate.now()),
                 ) {
-                    Text("Sprawdź dane przelewu")
+                    Text(stringResource(R.string.review_transfer))
                 }
             }
         }
@@ -86,51 +88,62 @@ internal fun RecipientTransferScreen(
             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             state.error?.let {
                 Text(it, color = MaterialTheme.colorScheme.error)
-                TextButton(model::refresh, enabled = !state.busy) { Text("Odśwież rachunki") }
+                TextButton(model::refresh, enabled = !state.busy) {
+                    Text(stringResource(R.string.refresh_accounts))
+                }
             }
             TransferRow("Z rachunku", accounts, source, !state.busy, { sourceId = it }) {
-                Text("PLN", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    stringResource(R.string.currency_pln),
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
             if (accounts.isEmpty() && !state.busy)
-                Text("Do przelewu krajowego potrzebujesz rachunku PLN.")
+                Text(stringResource(R.string.domestic_account_required))
             BankPanel {
-                Text("Odbiorca", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.recipient),
+                    style = MaterialTheme.typography.titleMedium,
+                )
                 OutlinedTextField(
                     recipient,
                     { recipient = it.take(100) },
                     Modifier.fillMaxWidth(),
-                    label = { Text("Imię i nazwisko lub nazwa firmy") },
+                    label = { Text(stringResource(R.string.recipient_name)) },
                     singleLine = true,
                 )
                 OutlinedTextField(
                     destination,
                     { destination = it.filter { char -> char in '0'..'9' }.take(26) },
                     Modifier.fillMaxWidth(),
-                    label = { Text("Na rachunek · 26 cyfr") },
+                    label = { Text(stringResource(R.string.recipient_account)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     isError = destination.length == 26 && !validDomesticAccount(destination),
                 )
             }
             BankPanel {
-                Text("Szczegóły przelewu", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.transfer_details),
+                    style = MaterialTheme.typography.titleMedium,
+                )
                 OutlinedTextField(
                     amount,
                     { amount = it.take(10) },
                     Modifier.fillMaxWidth(),
-                    label = { Text("Kwota w PLN") },
+                    label = { Text(stringResource(R.string.amount_pln)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     supportingText =
                         if (total != null && source != null && !sufficientFunds) {
-                            { Text("Saldo nie wystarcza na kwotę i opłatę.") }
+                            { Text(stringResource(R.string.insufficient_with_fee)) }
                         } else null,
                 )
                 OutlinedTextField(
                     title,
                     { title = it.take(140) },
                     Modifier.fillMaxWidth(),
-                    label = { Text("Tytuł przelewu") },
+                    label = { Text(stringResource(R.string.transfer_title)) },
                     singleLine = true,
                 )
                 OutlinedButton(
@@ -159,7 +172,10 @@ internal fun RecipientTransferScreen(
                 ) {
                     Text("Data zlecenia · $dateLabel")
                 }
-                Text("Typ przelewu", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    stringResource(R.string.transfer_type),
+                    style = MaterialTheme.typography.labelLarge,
+                )
                 Column {
                     for (option in TransferType.entries) {
                         FilterChip(
@@ -182,7 +198,7 @@ internal fun RecipientTransferScreen(
     if (review && source != null && total != null) {
         AlertDialog(
             onDismissRequest = { review = false },
-            title = { Text("Podgląd przelewu") },
+            title = { Text(stringResource(R.string.transfer_preview)) },
             text = {
                 Column(
                     Modifier.verticalScroll(rememberScrollState()),
@@ -201,7 +217,9 @@ internal fun RecipientTransferScreen(
                     Text("Razem · ${money(total.toPlainString())} PLN")
                 }
             },
-            confirmButton = { TextButton({ review = false }) { Text("Gotowe") } },
+            confirmButton = {
+                TextButton({ review = false }) { Text(stringResource(R.string.done)) }
+            },
         )
     }
 }

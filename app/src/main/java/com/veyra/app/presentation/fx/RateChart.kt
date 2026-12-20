@@ -16,8 +16,10 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import com.veyra.app.R
 import com.veyra.app.data.remote.*
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -27,7 +29,7 @@ import kotlin.math.abs
 @Composable
 internal fun RateChart(points: List<RatePoint>, base: String, quote: String) {
     if (points.isEmpty()) {
-        Text("Brak notowań w wybranym okresie.")
+        Text(stringResource(R.string.no_rates))
         return
     }
     var selected by remember(points) { mutableIntStateOf(points.lastIndex) }

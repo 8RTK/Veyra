@@ -7,10 +7,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.paging.*
 import androidx.paging.compose.collectAsLazyPagingItems
+import com.veyra.app.R
 import com.veyra.app.data.remote.TransactionRow
 import com.veyra.app.presentation.v2.accountErrorMessage
 import com.veyra.app.presentation.v2.money
@@ -44,13 +46,17 @@ fun TransactionHistory(
     ) {
         item {
             if (back != null) SectionHeader("Historia transakcji", back)
-            else Text("Historia transakcji", style = MaterialTheme.typography.headlineLarge)
+            else
+                Text(
+                    stringResource(R.string.transaction_history),
+                    style = MaterialTheme.typography.headlineLarge,
+                )
             if (filters.accountId != null)
                 TextButton({
                     account = ""
                     filters = filters.copy(accountId = null)
                 }) {
-                    Text("Pokaż wszystkie rachunki")
+                    Text(stringResource(R.string.show_all_accounts))
                 }
         }
         item {
@@ -58,7 +64,7 @@ fun TransactionHistory(
                 search,
                 { search = it.take(200) },
                 Modifier.fillMaxWidth(),
-                label = { Text("Szukaj po opisie lub ID") },
+                label = { Text(stringResource(R.string.search_history)) },
                 singleLine = true,
             )
             TextButton({ expanded = !expanded }) {
@@ -75,7 +81,7 @@ fun TransactionHistory(
                     account,
                     { account = it },
                     Modifier.fillMaxWidth(),
-                    label = { Text("ID rachunku") },
+                    label = { Text(stringResource(R.string.account_id)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
@@ -83,14 +89,14 @@ fun TransactionHistory(
                     from,
                     { from = it },
                     Modifier.fillMaxWidth(),
-                    label = { Text("Od dnia (RRRR-MM-DD)") },
+                    label = { Text(stringResource(R.string.date_from)) },
                     singleLine = true,
                 )
                 OutlinedTextField(
                     to,
                     { to = it },
                     Modifier.fillMaxWidth(),
-                    label = { Text("Do dnia włącznie (RRRR-MM-DD)") },
+                    label = { Text(stringResource(R.string.date_until)) },
                     singleLine = true,
                 )
             }
@@ -119,16 +125,16 @@ fun TransactionHistory(
                         filterError = "Sprawdź ID rachunku oraz zakres dat."
                     }
                 }) {
-                    Text("Zastosuj")
+                    Text(stringResource(R.string.apply))
                 }
-                TextButton({ rows.refresh() }) { Text("Odśwież") }
+                TextButton({ rows.refresh() }) { Text(stringResource(R.string.refresh)) }
             }
         }
         when (val refresh = rows.loadState.refresh) {
             LoadState.Loading -> item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             is LoadState.Error -> item { HistoryError(refresh.error, rows::retry) }
             is LoadState.NotLoading ->
-                if (rows.itemCount == 0) item { Text("Brak pasujących operacji.") }
+                if (rows.itemCount == 0) item { Text(stringResource(R.string.no_matches)) }
         }
         items(rows.itemCount) { index ->
             rows[index]?.let { TransactionCard(it, filters.accountId) }
@@ -164,7 +170,7 @@ private fun HistoryError(error: Throwable, retry: () -> Unit) {
         (error as? Exception)?.let(::accountErrorMessage) ?: "Nie udało się pobrać historii.",
         color = MaterialTheme.colorScheme.error,
     )
-    TextButton(retry) { Text("Spróbuj ponownie") }
+    TextButton(retry) { Text(stringResource(R.string.retry)) }
 }
 
 @Composable
@@ -182,8 +188,11 @@ internal fun RecentTransactions(
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text("Ostatnie operacje", style = MaterialTheme.typography.titleLarge)
-        TextButton(open) { Text("Historia →") }
+        Text(
+            stringResource(R.string.recent_transactions),
+            style = MaterialTheme.typography.titleLarge,
+        )
+        TextButton(open) { Text(stringResource(R.string.history_link)) }
     }
     when (val state = rows.loadState.refresh) {
         LoadState.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -191,9 +200,12 @@ internal fun RecentTransactions(
         is LoadState.NotLoading ->
             if (rows.itemCount == 0)
                 BankPanel {
-                    Text("Brak operacji", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Tutaj zobaczysz przelewy i wymiany.",
+                        stringResource(R.string.no_transactions),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        stringResource(R.string.history_hint),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

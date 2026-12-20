@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -16,6 +17,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.veyra.app.R
 import com.veyra.app.presentation.auth.*
 
 @Composable
@@ -46,21 +48,25 @@ internal fun AuthForm(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Brand()
-            TextButton(back, enabled = !state.loading) { Text("Wróć") }
+            TextButton(back, enabled = !state.loading) { Text(stringResource(R.string.back)) }
         }
         Text(
-            if (registration) "Rejestracja" else "Logowanie",
+            if (registration) stringResource(R.string.register_title)
+            else stringResource(R.string.login_title),
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.SemiBold,
         )
         if (expired)
-            Text("Sesja wygasła. Zaloguj się ponownie.", color = MaterialTheme.colorScheme.primary)
-        if (state.complete && registration) {
             Text(
-                "Konto utworzone. Możesz teraz się zalogować.",
+                stringResource(R.string.session_expired),
                 color = MaterialTheme.colorScheme.primary,
             )
-            PrimaryAction("Przejdź do logowania", onClick = switch)
+        if (state.complete && registration) {
+            Text(
+                stringResource(R.string.registration_success),
+                color = MaterialTheme.colorScheme.primary,
+            )
+            PrimaryAction(stringResource(R.string.go_to_login), onClick = switch)
         } else {
             Surface(
                 Modifier.fillMaxWidth(),
@@ -74,7 +80,7 @@ internal fun AuthForm(
                         Modifier.fillMaxWidth(),
                         enabled = !state.loading,
                         singleLine = true,
-                        label = { Text("Adres email") },
+                        label = { Text(stringResource(R.string.email)) },
                         shape = RoundedCornerShape(14.dp),
                         keyboardOptions =
                             KeyboardOptions(
@@ -88,7 +94,7 @@ internal fun AuthForm(
                         Modifier.fillMaxWidth(),
                         enabled = !state.loading,
                         singleLine = true,
-                        label = { Text("Hasło") },
+                        label = { Text(stringResource(R.string.password)) },
                         shape = RoundedCornerShape(14.dp),
                         keyboardOptions =
                             KeyboardOptions(
@@ -101,28 +107,40 @@ internal fun AuthForm(
                             else PasswordVisualTransformation(),
                         trailingIcon = {
                             TextButton({ visible = !visible }) {
-                                Text(if (visible) "Ukryj" else "Pokaż")
+                                Text(
+                                    if (visible) stringResource(R.string.hide)
+                                    else stringResource(R.string.show)
+                                )
                             }
                         },
                     )
                     if (registration) {
-                        PinEntry("PIN urządzenia", pinCode, !state.loading) { pinCode = it }
-                        PinEntry("Powtórz PIN", confirmation, !state.loading) { confirmation = it }
+                        PinEntry(stringResource(R.string.device_pin), pinCode, !state.loading) {
+                            pinCode = it
+                        }
+                        PinEntry(
+                            stringResource(R.string.repeat_pin),
+                            confirmation,
+                            !state.loading,
+                        ) {
+                            confirmation = it
+                        }
                         Text(
-                            "Wybierz 6 cyfr do logowania na tym telefonie.",
+                            stringResource(R.string.pin_hint),
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
                     if (registration)
                         Text(
-                            "Hasło powinno mieć od 12 do 128 znaków.",
+                            stringResource(R.string.password_hint),
                             style = MaterialTheme.typography.bodySmall,
                         )
                     state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                     PrimaryAction(
-                        if (state.loading) "Proszę czekać…"
-                        else if (registration) "Utwórz konto" else "Zaloguj się",
+                        if (state.loading) stringResource(R.string.please_wait)
+                        else if (registration) stringResource(R.string.create_account)
+                        else stringResource(R.string.sign_in),
                         enabled = !state.loading,
                         onClick = submit,
                     )
@@ -131,8 +149,8 @@ internal fun AuthForm(
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 TextButton(switch, enabled = !state.loading) {
                     Text(
-                        if (registration) "Masz już konto? Zaloguj się"
-                        else "Nie masz konta? Utwórz konto"
+                        if (registration) stringResource(R.string.existing_account)
+                        else stringResource(R.string.need_account)
                     )
                 }
                 if (testLogin != null) {
@@ -149,7 +167,7 @@ internal fun AuthForm(
                             ),
                     ) {
                         Text(
-                            "Zaloguj na konto testowe",
+                            stringResource(R.string.demo_login),
                             style = MaterialTheme.typography.labelMedium,
                         )
                     }

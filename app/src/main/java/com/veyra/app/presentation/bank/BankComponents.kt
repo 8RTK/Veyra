@@ -10,9 +10,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.veyra.app.R
 
 @Composable
 internal fun BankPage(content: @Composable ColumnScope.() -> Unit) {
@@ -40,14 +42,19 @@ internal fun Brand() {
     ) {
         Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primary) {
             Text(
-                "V",
+                stringResource(R.string.brand_initial),
                 Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                 color = Color(0xFF0A1725),
                 fontWeight = FontWeight.Black,
                 fontSize = 24.sp,
             )
         }
-        Text("veyra", fontSize = 28.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp)
+        Text(
+            stringResource(R.string.brand_name),
+            fontSize = 28.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-1).sp,
+        )
     }
 }
 

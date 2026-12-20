@@ -8,10 +8,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.veyra.app.R
 import com.veyra.app.presentation.bank.BankPanel
 import com.veyra.app.presentation.bank.SectionHeader
 
@@ -58,9 +60,7 @@ fun SecurityScreen(model: PinViewModel, back: () -> Unit) {
                 if (s.bound) "PIN jest przypisany do tego urządzenia."
                 else "Włącz szybkie logowanie na tym urządzeniu."
             )
-            Text(
-                "PIN ma 6 cyfr. Jego konfigurację potwierdzasz hasłem konta. Wylogowanie usuwa przypisanie; zamknięcie aplikacji je zachowuje."
-            )
+            Text(stringResource(R.string.pin_help))
         }
         s.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         s.message?.let { Text(it) }
@@ -68,7 +68,7 @@ fun SecurityScreen(model: PinViewModel, back: () -> Unit) {
         OutlinedTextField(
             name,
             { name = it },
-            label = { Text("Nazwa urządzenia") },
+            label = { Text(stringResource(R.string.device_name)) },
             enabled = !s.busy,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -86,9 +86,11 @@ fun SecurityScreen(model: PinViewModel, back: () -> Unit) {
         ) {
             Text(if (s.bound) "Zmień PIN" else "Włącz PIN")
         }
-        Text("Przypisane urządzenia", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.linked_devices), style = MaterialTheme.typography.titleLarge)
         s.lockedUntil?.let { Text("Blokada prób konta do: $it") }
-        OutlinedButton(model::status, enabled = !s.busy) { Text("Odśwież urządzenia") }
+        OutlinedButton(model::status, enabled = !s.busy) {
+            Text(stringResource(R.string.refresh_devices))
+        }
         s.devices.forEach { d ->
             ElevatedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -97,13 +99,13 @@ fun SecurityScreen(model: PinViewModel, back: () -> Unit) {
                     d.locked_until?.let { Text("Blokada do: $it") }
                     if (d.active)
                         TextButton({ revoke = d.id }, enabled = !s.busy) {
-                            Text("Odwołaj urządzenie")
+                            Text(stringResource(R.string.revoke_device))
                         }
                 }
             }
         }
         OutlinedButton({ reset = true }, enabled = !s.busy) {
-            Text("Resetuj wszystkie przypisania")
+            Text(stringResource(R.string.reset_devices))
         }
     }
     if (reset)
@@ -112,7 +114,7 @@ fun SecurityScreen(model: PinViewModel, back: () -> Unit) {
                 reset = false
                 password = ""
             },
-            title = { Text("Odwołać wszystkie urządzenia?") },
+            title = { Text(stringResource(R.string.confirm_revoke_all)) },
             text = { SecretField("Hasło konta", password, !s.busy) { password = it } },
             confirmButton = {
                 TextButton({
@@ -120,7 +122,7 @@ fun SecurityScreen(model: PinViewModel, back: () -> Unit) {
                     password = ""
                     reset = false
                 }) {
-                    Text("Odwołaj wszystkie")
+                    Text(stringResource(R.string.revoke_all))
                 }
             },
             dismissButton = {
@@ -128,28 +130,26 @@ fun SecurityScreen(model: PinViewModel, back: () -> Unit) {
                     reset = false
                     password = ""
                 }) {
-                    Text("Anuluj")
+                    Text(stringResource(R.string.cancel))
                 }
             },
         )
     revoke?.let { id ->
         AlertDialog(
             onDismissRequest = { revoke = null },
-            title = { Text("Odwołać urządzenie?") },
-            text = {
-                Text(
-                    "Logowanie jego PIN-em przestanie działać. Odwołanie tego telefonu zakończy bieżącą sesję."
-                )
-            },
+            title = { Text(stringResource(R.string.confirm_revoke_device)) },
+            text = { Text(stringResource(R.string.revoke_warning)) },
             confirmButton = {
                 TextButton({
                     model.revoke(id)
                     revoke = null
                 }) {
-                    Text("Odwołaj")
+                    Text(stringResource(R.string.revoke))
                 }
             },
-            dismissButton = { TextButton({ revoke = null }) { Text("Anuluj") } },
+            dismissButton = {
+                TextButton({ revoke = null }) { Text(stringResource(R.string.cancel)) }
+            },
         )
     }
 }

@@ -9,8 +9,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.veyra.app.R
 import com.veyra.app.presentation.bank.BankPanel
 import com.veyra.app.presentation.bank.SectionHeader
 import com.veyra.app.presentation.bank.SectionTabs
@@ -41,7 +43,7 @@ private fun CurrencyChoice(
 internal fun FxNotice(message: String?, retry: (() -> Unit)? = null) {
     message?.let {
         Text(it, color = MaterialTheme.colorScheme.error)
-        if (retry != null) TextButton(retry) { Text("Spróbuj ponownie") }
+        if (retry != null) TextButton(retry) { Text(stringResource(R.string.retry)) }
     }
 }
 
@@ -117,12 +119,15 @@ fun FxScreen(model: FxViewModel, startWithExchange: Boolean = false, back: () ->
                                         model.refresh()
                                         model.loadChart()
                                     }) {
-                                        Text("Odśwież kursy")
+                                        Text(stringResource(R.string.refresh_rates))
                                     }
                                 }
                                 FxNotice(s.ratesError, model::refresh)
                                 BankPanel {
-                                    Text("Notowania", style = MaterialTheme.typography.titleLarge)
+                                    Text(
+                                        stringResource(R.string.quotes),
+                                        style = MaterialTheme.typography.titleLarge,
+                                    )
                                     val periods = listOf(7L, 30L, 90L, 365L)
                                     SectionTabs(
                                         listOf("1T", "1M", "3M", "1R"),
@@ -141,7 +146,7 @@ fun FxScreen(model: FxViewModel, startWithExchange: Boolean = false, back: () ->
                                         model.pair(it, s.counter)
                                     }
                                     TextButton({ model.pair(s.counter, s.base) }) {
-                                        Text("⇄ Odwróć parę")
+                                        Text(stringResource(R.string.reverse_pair))
                                     }
                                     CurrencyChoice("Waluta docelowa", s.counter, s.base) {
                                         model.pair(s.base, it)
@@ -150,7 +155,7 @@ fun FxScreen(model: FxViewModel, startWithExchange: Boolean = false, back: () ->
                                 PortfolioCard(s)
                             } else {
                                 Text(
-                                    "Przeciągnij w dół, aby odświeżyć.",
+                                    stringResource(R.string.swipe_refresh),
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                                 FxNotice(s.historyError, { model.loadHistory(true) })
@@ -159,7 +164,7 @@ fun FxScreen(model: FxViewModel, startWithExchange: Boolean = false, back: () ->
                                         !s.historyLoading &&
                                         s.historyError == null
                                 )
-                                    Text("Nie masz jeszcze wymian.")
+                                    Text(stringResource(R.string.no_exchanges))
                                 s.operations.forEach { row ->
                                     BankPanel {
                                         Text(
@@ -192,7 +197,7 @@ fun FxScreen(model: FxViewModel, startWithExchange: Boolean = false, back: () ->
                                     LinearProgressIndicator(Modifier.fillMaxWidth())
                                 if (s.more && !s.historyLoading)
                                     OutlinedButton({ model.loadHistory() }) {
-                                        Text("Wczytaj kolejne")
+                                        Text(stringResource(R.string.load_more))
                                     }
                             }
                             Spacer(Modifier.height(20.dp))
@@ -206,7 +211,10 @@ fun FxScreen(model: FxViewModel, startWithExchange: Boolean = false, back: () ->
                     Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text("Potwierdź wymianę", style = MaterialTheme.typography.headlineMedium)
+                    Text(
+                        stringResource(R.string.confirm_exchange),
+                        style = MaterialTheme.typography.headlineMedium,
+                    )
                     BankPanel(highlight = true) {
                         Text(
                             "Rachunki: #${q.source_account_id ?: "—"} → #${q.target_account_id ?: "—"}"
@@ -238,7 +246,9 @@ fun FxScreen(model: FxViewModel, startWithExchange: Boolean = false, back: () ->
                         )
                     }
                     if (!s.uncertain && !s.busy)
-                        TextButton(model::dismissQuote) { Text("Wróć do formularza") }
+                        TextButton(model::dismissQuote) {
+                            Text(stringResource(R.string.back_to_form))
+                        }
                 }
             }
         }

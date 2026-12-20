@@ -7,9 +7,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.veyra.app.R
 
 @Composable
 private fun WalletAction(label: String, symbol: String, click: () -> Unit, modifier: Modifier) {
@@ -80,11 +82,13 @@ internal fun Dashboard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        "Portfel",
+                        stringResource(R.string.wallet),
                         style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    TextButton(refresh, enabled = !state.loading) { Text("Odśwież") }
+                    TextButton(refresh, enabled = !state.loading) {
+                        Text(stringResource(R.string.refresh))
+                    }
                 }
                 if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

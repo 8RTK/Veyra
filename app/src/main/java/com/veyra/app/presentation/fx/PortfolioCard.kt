@@ -10,8 +10,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import com.veyra.app.R
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.NumberFormat
@@ -51,14 +53,18 @@ fun PortfolioCard(state: FxState) {
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("TWÓJ PORTFEL", color = colors[0], style = MaterialTheme.typography.labelLarge)
+        Text(
+            stringResource(R.string.portfolio_title),
+            color = colors[0],
+            style = MaterialTheme.typography.labelLarge,
+        )
         Text(
             total?.let { "${format.format(it)} PLN" } ?: "— PLN",
             color = Color.White,
             style = MaterialTheme.typography.headlineLarge,
         )
         Text(
-            "Szacunkowa wartość wszystkich walut",
+            stringResource(R.string.portfolio_estimate),
             color = Color(0xFFD0DCE9),
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -91,7 +97,7 @@ fun PortfolioCard(state: FxState) {
                         start += sweep
                     }
                 }
-            } else Text("Twój portfel czeka na pierwsze środki.", color = Color.White)
+            } else Text(stringResource(R.string.portfolio_empty), color = Color.White)
             values.entries.forEachIndexed { i, entry ->
                 val percent =
                     if (total.signum() == 0) BigDecimal.ZERO
@@ -116,7 +122,7 @@ fun PortfolioCard(state: FxState) {
             )
         } else
             Text(
-                "Do wyceny portfela potrzebne są salda i kursy. Odśwież dane, przeciągając ekran w dół.",
+                stringResource(R.string.portfolio_missing_data),
                 color = Color(0xFFD0DCE9),
                 style = MaterialTheme.typography.bodySmall,
             )
