@@ -4,7 +4,7 @@
 
 Veyra pozwala zarządzać wirtualnymi środkami w złotych, euro i dolarach amerykańskich. Możesz otwierać rachunki, przenosić środki między własnymi kontami i sprawdzać, jak wymiana walut zmienia saldo.
 
-Nadal rozwijam Veyrę.
+Projekt jest rozwijany w Android Studio.
 
 ## Funkcje
 
