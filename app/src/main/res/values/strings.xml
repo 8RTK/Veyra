@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="pl">
     <string name="app_name">Veyra</string>
     <string name="account_id">ID rachunku</string>
     <string name="account_name">Nazwa rachunku</string>
@@ -102,7 +102,7 @@
     <string name="revoke_warning">Logowanie jego PIN-em przestanie działać. Odwołanie tego telefonu zakończy bieżącą sesję.</string>
     <string name="search_history">Szukaj po opisie lub ID</string>
     <string name="select_pin_length">Wybierz długość swojego dotychczasowego PIN-u.</string>
-    <string name="selected">Wybrany</string>
+    <string name="theme_selected">Wybrany</string>
     <string name="session_expired">Sesja wygasła. Zaloguj się ponownie.</string>
     <string name="show">Pokaż</string>
     <string name="show_all_accounts">Pokaż wszystkie rachunki</string>
