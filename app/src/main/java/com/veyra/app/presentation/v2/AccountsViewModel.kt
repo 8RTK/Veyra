@@ -2,15 +2,29 @@ package com.veyra.app.presentation.v2
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.veyra.app.core.*
-import com.veyra.app.data.remote.*
+import com.veyra.app.core.SessionStore
+import com.veyra.app.data.remote.AccountDeviceService
+import com.veyra.app.data.remote.AccountRequestFailure
+import com.veyra.app.data.remote.FxAccount
+import com.veyra.app.data.remote.NewAccount
+import com.veyra.app.data.remote.RenameAccount
+import com.veyra.app.data.remote.Transfer
+import com.veyra.app.data.remote.TransferRequest
 import com.veyra.app.data.repository.FxRepository
 import com.veyra.app.domain.model.parseTransactionAmount
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
 import javax.inject.Inject
-import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 data class PendingTransfer(val body: TransferRequest, val key: String)
 

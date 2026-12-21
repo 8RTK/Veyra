@@ -4,29 +4,43 @@ import com.veyra.app.core.SessionStore
 import com.veyra.app.domain.repository.*
 import com.veyra.app.presentation.auth.*
 import com.veyra.app.presentation.bank.DashboardViewModel
+import java.math.BigDecimal
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
 import org.junit.Assert.*
 import org.junit.Test
-import java.math.BigDecimal
-import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionViewModelsTest {
     private class FakeBank(val session: SessionStore) : BankRepository {
         var calls = 0
         var registrations = 0
-        override suspend fun register(email: String, password: String) { registrations++ }
-        override suspend fun login(email: String, password: String, enrollmentPin: String?) { session.open("test-session") }
-        override fun logout() { session.close() }
+
+        override suspend fun register(email: String, password: String) {
+            registrations++
+        }
+
+        override suspend fun login(email: String, password: String, enrollmentPin: String?) {
+            session.open("test-session")
+        }
+
+        override fun logout() {
+            session.close()
+        }
+
         override suspend fun overview(): BankOverview {
             calls++
             delay(10.milliseconds)
-            return BankOverview(BankUser(1, "test@example.com"), listOf(BankAccount(2, "PLN", BigDecimal("12.34"))))
+            return BankOverview(
+                BankUser(1, "test@example.com"),
+                listOf(BankAccount(2, "PLN", BigDecimal("12.34"))),
+            )
         }
     }
 
-    @Test fun registrationRequiresMatchingPinBeforeOpeningSession() = runTest {
+    @Test
+    fun registrationRequiresMatchingPinBeforeOpeningSession() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             val session = SessionStore()
@@ -40,10 +54,13 @@ class SessionViewModelsTest {
             assertTrue(model.state.value.complete)
             assertTrue(session.state.value.authenticated)
             assertEquals(1, bank.registrations)
-        } finally { Dispatchers.resetMain() }
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 
-    @Test fun loginValidatesAndOpensSession() = runTest {
+    @Test
+    fun loginValidatesAndOpensSession() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             val session = SessionStore()
@@ -54,10 +71,13 @@ class SessionViewModelsTest {
             model.submit("test@example.com", "password")
             advanceUntilIdle()
             assertTrue(session.state.value.authenticated)
-        } finally { Dispatchers.resetMain() }
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 
-    @Test fun oldUnauthorizedResponseCannotCloseNewSession() {
+    @Test
+    fun oldUnauthorizedResponseCannotCloseNewSession() {
         val session = SessionStore()
         session.open("old")
         session.open("new")
@@ -68,7 +88,8 @@ class SessionViewModelsTest {
         assertNull(session.token())
     }
 
-    @Test fun dashboardDeduplicatesAndClearsData() = runTest {
+    @Test
+    fun dashboardDeduplicatesAndClearsData() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             val session = SessionStore()
@@ -89,6 +110,8 @@ class SessionViewModelsTest {
             session.open("second")
             advanceUntilIdle()
             assertEquals(2, bank.calls)
-        } finally { Dispatchers.resetMain() }
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 }

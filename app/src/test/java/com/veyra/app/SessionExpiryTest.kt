@@ -5,6 +5,7 @@ import com.veyra.app.data.remote.BankApi
 import com.veyra.app.data.remote.Credentials
 import com.veyra.app.data.remote.RefreshRequest
 import com.veyra.app.data.remote.TokenDto
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -14,7 +15,6 @@ import org.junit.Assert.*
 import org.junit.Test
 import retrofit2.HttpException
 import retrofit2.Response
-import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionExpiryTest {
@@ -24,8 +24,11 @@ class SessionExpiryTest {
         var rejectRefresh = false
 
         override suspend fun register(credentials: Credentials) = error("Unexpected registration")
+
         override suspend fun login(credentials: Credentials) = error("Unexpected login")
+
         override suspend fun user(authorization: String) = error("Unexpected profile request")
+
         override suspend fun account(authorization: String) = error("Unexpected account request")
 
         override suspend fun refresh(request: RefreshRequest): TokenDto {
@@ -40,13 +43,18 @@ class SessionExpiryTest {
         }
     }
 
-    @Test fun concurrentUnauthorizedCallsShareOneRotationAndLogoutUsesNewToken() = runTest {
+    @Test
+    fun concurrentUnauthorizedCallsShareOneRotationAndLogoutUsesNewToken() = runTest {
         val api = RotationApi()
         val session = SessionStore(backgroundScope, api) { testScheduler.currentTime }
         session.open(TokenDto("old-access", "bearer", 1, "old-refresh", 30))
         val generation = session.state.value.generation
-        val first = async { session.authorized { if (it == "Bearer old-access") throw unauthorized() else it } }
-        val second = async { session.authorized { if (it == "Bearer old-access") throw unauthorized() else it } }
+        val first = async {
+            session.authorized { if (it == "Bearer old-access") throw unauthorized() else it }
+        }
+        val second = async {
+            session.authorized { if (it == "Bearer old-access") throw unauthorized() else it }
+        }
         assertEquals("Bearer new-access", first.await())
         assertEquals("Bearer new-access", second.await())
         assertEquals(listOf("old-refresh"), api.refreshes)
@@ -56,7 +64,8 @@ class SessionExpiryTest {
         assertFalse(session.state.value.authenticated)
     }
 
-    @Test fun expiredAccessUsesRefreshAndRejectedRefreshEndsSession() = runTest {
+    @Test
+    fun expiredAccessUsesRefreshAndRejectedRefreshEndsSession() = runTest {
         val api = RotationApi().apply { rejectRefresh = true }
         val session = SessionStore(backgroundScope, api) { testScheduler.currentTime }
         session.open(TokenDto("old-access", "bearer", 1, "old-refresh", 30))
@@ -71,7 +80,8 @@ class SessionExpiryTest {
         assertTrue(session.state.value.expired)
     }
 
-    @Test fun expiresWithoutNetworkRequest() = runTest {
+    @Test
+    fun expiresWithoutNetworkRequest() = runTest {
         val session = SessionStore(backgroundScope) { testScheduler.currentTime }
         session.open("token", 2)
         advanceTimeBy(1999.milliseconds)
@@ -81,7 +91,9 @@ class SessionExpiryTest {
         assertTrue(session.state.value.expired)
         assertNull(session.token())
     }
-    @Test fun replacedSessionSurvivesOldDeadline() = runTest {
+
+    @Test
+    fun replacedSessionSurvivesOldDeadline() = runTest {
         val session = SessionStore(backgroundScope) { testScheduler.currentTime }
         session.open("old", 1)
         session.open("new", 3)
@@ -92,7 +104,9 @@ class SessionExpiryTest {
         advanceTimeBy(4000.milliseconds)
         assertFalse(session.state.value.expired)
     }
-    @Test fun checksDeadlineEvenWhenTimerHasNotRun() = runTest {
+
+    @Test
+    fun checksDeadlineEvenWhenTimerHasNotRun() = runTest {
         var clock = 0L
         val session = SessionStore(backgroundScope) { clock }
         session.open("token", 1)
@@ -100,7 +114,9 @@ class SessionExpiryTest {
         assertNull(session.token())
         assertTrue(session.state.value.expired)
     }
-    @Test fun rejectsInvalidLifetime() = runTest {
+
+    @Test
+    fun rejectsInvalidLifetime() = runTest {
         val session = SessionStore(backgroundScope) { 0L }
         for (lifetime in listOf(0L, -1L, Long.MAX_VALUE)) {
             assertThrows(IllegalArgumentException::class.java) { session.open("token", lifetime) }

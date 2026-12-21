@@ -2,12 +2,26 @@ package com.veyra.app.presentation.v2
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.veyra.app.core.*
-import com.veyra.app.data.remote.*
+import com.veyra.app.core.BindingStore
+import com.veyra.app.core.LocalBinding
+import com.veyra.app.core.SessionStore
+import com.veyra.app.data.remote.AccountDeviceService
+import com.veyra.app.data.remote.AccountRequestFailure
+import com.veyra.app.data.remote.BindDevice
+import com.veyra.app.data.remote.ChangePin
+import com.veyra.app.data.remote.DeviceStatus
+import com.veyra.app.data.remote.PasswordRequest
+import com.veyra.app.data.remote.PinLogin
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 data class PinState(
     val bound: Boolean = false,

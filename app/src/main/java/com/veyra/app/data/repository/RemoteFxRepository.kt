@@ -1,7 +1,14 @@
 package com.veyra.app.data.repository
 
 import com.veyra.app.core.SessionStore
-import com.veyra.app.data.remote.*
+import com.veyra.app.data.remote.ConfirmRequest
+import com.veyra.app.data.remote.FxAccount
+import com.veyra.app.data.remote.FxApi
+import com.veyra.app.data.remote.FxExchange
+import com.veyra.app.data.remote.FxHistory
+import com.veyra.app.data.remote.FxQuote
+import com.veyra.app.data.remote.FxRates
+import com.veyra.app.data.remote.QuoteRequest
 import com.veyra.app.data.remote.parseErrorDetail
 import javax.inject.Inject
 import retrofit2.HttpException

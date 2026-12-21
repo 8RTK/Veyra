@@ -3,16 +3,34 @@ package com.veyra.app.presentation.fx
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.veyra.app.core.SessionStore
-import com.veyra.app.data.remote.*
-import com.veyra.app.data.repository.*
+import com.veyra.app.data.remote.FxAccount
+import com.veyra.app.data.remote.FxExchange
+import com.veyra.app.data.remote.FxQuote
+import com.veyra.app.data.remote.FxRates
+import com.veyra.app.data.remote.QuoteRequest
+import com.veyra.app.data.remote.RatePoint
+import com.veyra.app.data.repository.FxRepository
+import com.veyra.app.data.repository.fxError
 import com.veyra.app.domain.model.parseTransactionAmount
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.time.*
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.UUID
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 data class FxState(
     val accounts: List<FxAccount>? = null,

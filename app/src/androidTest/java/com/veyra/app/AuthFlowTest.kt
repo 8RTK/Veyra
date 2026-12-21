@@ -2,15 +2,16 @@ package com.veyra.app
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import java.util.UUID
 import org.junit.Rule
 import org.junit.Test
-import java.util.UUID
 
 /** Integration test: requires local VeyraBackend and creates two virtual test users. */
 class AuthFlowTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
-    @Test fun registerLoginRefreshLogoutTwoUsers() {
+    @Test
+    fun registerLoginRefreshLogoutTwoUsers() {
         if (compose.onAllNodesWithText("Witaj ponownie").fetchSemanticsNodes().isNotEmpty()) {
             compose.onNodeWithText("Nie pamiętam PIN-u").performScrollTo().performClick()
             compose.onNodeWithText("Nie masz konta? Utwórz konto").performScrollTo().performClick()
@@ -25,13 +26,19 @@ class AuthFlowTest {
             compose.onNodeWithText("Hasło", substring = false).performTextInput(password)
             compose.onNodeWithText("PIN urządzenia").performScrollTo().performTextInput("314159")
             compose.onNodeWithText("Powtórz PIN").performScrollTo().performTextInput("314159")
-            compose.onNodeWithText("Utwórz konto", substring = false).performScrollTo().performClick()
+            compose
+                .onNodeWithText("Utwórz konto", substring = false)
+                .performScrollTo()
+                .performClick()
             waitFor("Portfel")
             compose.onNodeWithText("Ostatnie operacje").performScrollTo().assertExists()
             compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
             compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
             waitFor("Witaj ponownie")
-            for (digit in "314159") compose.onNodeWithText(digit.toString()).performScrollTo().performClick()
+            for (digit in "314159") compose
+                .onNodeWithText(digit.toString())
+                .performScrollTo()
+                .performClick()
             waitFor("Portfel")
             compose.onNodeWithText("Menu").performClick()
             compose.onNodeWithText("Dane osobowe").performClick()
@@ -45,6 +52,8 @@ class AuthFlowTest {
     }
 
     private fun waitFor(text: String) {
-        compose.waitUntil(60_000) { compose.onAllNodesWithText(text, substring = false).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(60_000) {
+            compose.onAllNodesWithText(text, substring = false).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 }

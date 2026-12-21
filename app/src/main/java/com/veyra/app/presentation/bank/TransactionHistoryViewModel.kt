@@ -1,7 +1,11 @@
 package com.veyra.app.presentation.bank
 
 import androidx.lifecycle.ViewModel
-import androidx.paging.*
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
+import androidx.paging.PagingSource
+import androidx.paging.PagingState
 import com.veyra.app.core.SessionStore
 import com.veyra.app.data.remote.AccountDeviceService
 import com.veyra.app.data.remote.TransactionRow
