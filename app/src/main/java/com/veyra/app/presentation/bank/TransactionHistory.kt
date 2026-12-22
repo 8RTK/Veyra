@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.veyra.app.R
@@ -56,8 +57,10 @@ fun TransactionHistory(
     var filters by remember { mutableStateOf(TransactionFilters(accountId = initialAccount)) }
     var filterError by remember { mutableStateOf<String?>(null) }
 
-    val history = remember(model, filters) { model.history(filters) }
-    val rows = history.collectAsLazyPagingItems()
+    val version by model.refreshVersion.collectAsStateWithLifecycle()
+    val history = remember(model, filters, version) { model.history(filters) }
+    val cachedAt by history.cachedAt.collectAsStateWithLifecycle()
+    val rows = history.pages.collectAsLazyPagingItems()
     LazyColumn(
         Modifier.fillMaxSize().imePadding(),
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp),
@@ -149,6 +152,7 @@ fun TransactionHistory(
                 TextButton({ rows.refresh() }) { Text(stringResource(R.string.refresh)) }
             }
         }
+        cachedAt?.let { time -> item { CachedDataNotice(time) } }
         when (val refresh = rows.loadState.refresh) {
             LoadState.Loading -> item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             is LoadState.Error -> item { HistoryError(refresh.error, rows::retry) }
@@ -199,9 +203,13 @@ internal fun RecentTransactions(
     hidden: Boolean,
     open: () -> Unit,
 ) {
+    val version by model.refreshVersion.collectAsStateWithLifecycle()
     val feed =
-        remember(model, accountId) { model.history(TransactionFilters(accountId = accountId)) }
-    val rows = feed.collectAsLazyPagingItems()
+        remember(model, accountId, version) {
+            model.history(TransactionFilters(accountId = accountId))
+        }
+    val rows = feed.pages.collectAsLazyPagingItems()
+    val cachedAt by feed.cachedAt.collectAsStateWithLifecycle()
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
@@ -213,6 +221,7 @@ internal fun RecentTransactions(
         )
         TextButton(open) { Text(stringResource(R.string.history_link)) }
     }
+    cachedAt?.let { CachedDataNotice(it) }
     when (val state = rows.loadState.refresh) {
         LoadState.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
         is LoadState.Error -> HistoryError(state.error, rows::retry)
