@@ -84,6 +84,57 @@ class SessionExpiryTest {
     }
 
     @Test
+    fun queuedLogoutCannotCloseAReplacementSession() = runTest {
+        val api = RotationApi()
+        val session = SessionStore(backgroundScope, api) { testScheduler.currentTime }
+        session.open(TokenDto("old-access", "bearer", 1, "old-refresh", 30))
+        advanceTimeBy(1000.milliseconds)
+
+        val request = async { runCatching { session.authorized { it } } }
+        runCurrent()
+        val logout = async { session.logoutRemote() }
+        runCurrent()
+        session.open(TokenDto("other-access", "bearer", 10, "other-refresh", 30))
+
+        assertTrue(request.await().exceptionOrNull() is IllegalStateException)
+        logout.await()
+        assertTrue(api.logouts.isEmpty())
+        assertEquals("other-access", session.token())
+    }
+
+    @Test
+    fun logoutWaitsForRotationAndRevokesTheLatestRefreshToken() = runTest {
+        val api = RotationApi()
+        val session = SessionStore(backgroundScope, api) { testScheduler.currentTime }
+        session.open(TokenDto("old-access", "bearer", 1, "old-refresh", 30))
+        advanceTimeBy(1000.milliseconds)
+
+        val request = async { session.authorized { it } }
+        runCurrent()
+        session.logoutRemote()
+
+        assertEquals("Bearer new-access", request.await())
+        assertEquals(listOf("new-refresh"), api.logouts)
+        assertFalse(session.state.value.authenticated)
+    }
+
+    @Test
+    fun lateRefreshRejectionCannotExpireAReplacementSessionWithTheSameAccessToken() = runTest {
+        val api = RotationApi().apply { rejectRefresh = true }
+        val session = SessionStore(backgroundScope, api) { testScheduler.currentTime }
+        session.open(TokenDto("access", "bearer", 1, "old-refresh", 30))
+        advanceTimeBy(1000.milliseconds)
+
+        val request = async { runCatching { session.authorized { it } } }
+        runCurrent()
+        session.open(TokenDto("access", "bearer", 10, "other-refresh", 30))
+
+        assertTrue(request.await().exceptionOrNull() is HttpException)
+        assertEquals("access", session.token())
+        assertFalse(session.state.value.expired)
+    }
+
+    @Test
     fun expiresWithoutNetworkRequest() = runTest {
         val session = SessionStore(backgroundScope) { testScheduler.currentTime }
         session.open("token", 2)

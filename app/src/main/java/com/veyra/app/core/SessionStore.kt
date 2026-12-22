@@ -13,7 +13,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,6 +56,8 @@ internal constructor(
             get() = refreshDeadline ?: accessDeadline
     }
 
+    private fun Tokens.hasValidAccess(): Boolean = accessDeadline == null || now() < accessDeadline
+
     private var tokens: Tokens? = null
     private val rotation = Mutex()
     private var expiry: Job? = null
@@ -85,7 +86,7 @@ internal constructor(
     @Synchronized
     fun token(): String? {
         expireIfNeeded()
-        return tokens?.takeUnless { it.accessDeadline?.let { end -> now() >= end } == true }?.access
+        return tokens?.takeIf { it.hasValidAccess() }?.access
     }
 
     @Synchronized
@@ -99,7 +100,8 @@ internal constructor(
         start(Tokens(value, expiresInSeconds?.let(::deadline), null, null))
     }
 
-    @Synchronized fun open(response: TokenDto) = start(readTokens(response))
+    @Synchronized
+    fun open(response: TokenDto) = start(readTokens(response))
 
     private fun deadline(seconds: Long): Long {
         require(seconds in 1..Long.MAX_VALUE / 1000)
@@ -128,28 +130,32 @@ internal constructor(
         mutableState.value = SessionState(generation, true, cacheId = cacheId)
     }
 
-    private fun install(pair: Tokens, generation: Long, cacheId: String, persist: Boolean = true) {
-        if (vault != null && persist) {
-            if (
-                pair.refresh != null && pair.refreshDeadline != null && pair.accessDeadline != null
-            ) {
-                val offset = wallTime() - now()
-                try {
-                    vault.saveSession(
-                        SavedSession(
-                            pair.access,
-                            pair.refresh,
-                            offset + pair.accessDeadline,
-                            offset + pair.refreshDeadline,
-                            cacheId,
-                        )
-                    )
-                } catch (error: Exception) {
-                    close(expired = true)
-                    throw error
-                }
-            } else vault.clearSession()
+    private fun persistSession(pair: Tokens, cacheId: String) {
+        val store = vault ?: return
+        if (pair.refresh == null || pair.refreshDeadline == null || pair.accessDeadline == null) {
+            store.clearSession()
+            return
         }
+
+        val offset = wallTime() - now()
+        try {
+            store.saveSession(
+                SavedSession(
+                    access = pair.access,
+                    refresh = pair.refresh,
+                    accessUntil = offset + pair.accessDeadline,
+                    refreshUntil = offset + pair.refreshDeadline,
+                    cacheId = cacheId,
+                )
+            )
+        } catch (error: Exception) {
+            close(expired = true)
+            throw error
+        }
+    }
+
+    private fun install(pair: Tokens, generation: Long, cacheId: String, persist: Boolean = true) {
+        if (persist) persistSession(pair, cacheId)
         expiry?.cancel()
         tokens = pair
         expiry =
@@ -173,8 +179,10 @@ internal constructor(
     }
 
     @Synchronized
-    fun reject(value: String) {
-        if (tokens?.access == value) close(expired = true)
+    internal fun reject(generation: Long, access: String) {
+        if (state.value.generation == generation && tokens?.access == access) {
+            close(expired = true)
+        }
     }
 
     suspend fun <T> authorized(
@@ -187,17 +195,16 @@ internal constructor(
                 state.value.generation to checkNotNull(tokens)
             }
         val access =
-            if (pair.accessDeadline?.let { now() >= it } == true) refresh(generation, pair)
-            else pair.access
+            if (pair.hasValidAccess()) pair.access else refresh(generation, pair.access)
         return try {
             block("Bearer $access")
         } catch (failure: HttpException) {
             if (!rejected(failure)) throw failure
-            val refreshed = refresh(generation, pair, access, failure)
+            val refreshed = refresh(generation, access, failure)
             try {
                 block("Bearer $refreshed")
             } catch (retryFailure: HttpException) {
-                if (rejected(retryFailure)) reject(refreshed)
+                if (rejected(retryFailure)) reject(generation, refreshed)
                 throw retryFailure
             }
         }
@@ -205,8 +212,7 @@ internal constructor(
 
     private suspend fun refresh(
         generation: Long,
-        original: Tokens,
-        rejectedAccess: String = original.access,
+        rejectedAccess: String,
         failure: HttpException? = null,
     ): String =
         rotation.withLock {
@@ -216,15 +222,12 @@ internal constructor(
                     check(state.value.generation == generation) { "Session changed" }
                     checkNotNull(tokens)
                 }
-            if (
-                current.access != rejectedAccess &&
-                    current.accessDeadline?.let { now() < it } != false
-            ) {
+            if (current.access != rejectedAccess && current.hasValidAccess()) {
                 return@withLock current.access
             }
             val refresh = current.refresh
             if (api == null || refresh == null) {
-                reject(current.access)
+                reject(generation, current.access)
                 throw failure ?: IllegalStateException("Session expired")
             }
             // The server can rotate the token even if the requesting screen is dismissed.
@@ -235,7 +238,7 @@ internal constructor(
                             requireNotNull(it.refresh)
                         }
                     } catch (error: HttpException) {
-                        if (error.code() == 401) reject(current.access)
+                        if (error.code() == 401) reject(generation, current.access)
                         throw error
                     }
                 synchronized(this@SessionStore) {
@@ -248,17 +251,25 @@ internal constructor(
             }
         }
 
-    suspend fun logoutRemote() =
+    suspend fun logoutRemote() {
+        val generation = state.value.generation
         rotation.withLock {
-            val (generation, refresh) =
-                synchronized(this) { state.value.generation to tokens?.refresh }
             try {
-                vault?.clearSession()
+                // Capture the session before waiting, but read its token after any rotation.
+                val refresh =
+                    synchronized(this) {
+                        if (state.value.generation != generation) return
+                        vault?.clearSession()
+                        tokens?.refresh
+                    }
                 if (refresh != null) api?.logout(RefreshRequest(refresh))
             } finally {
-                synchronized(this) { if (state.value.generation == generation) close() }
+                synchronized(this) {
+                    if (state.value.generation == generation) close()
+                }
             }
         }
+    }
 
     private companion object {
         fun defaultScope() = CoroutineScope(SupervisorJob() + Dispatchers.Default)

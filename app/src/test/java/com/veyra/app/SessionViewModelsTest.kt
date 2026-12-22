@@ -80,10 +80,14 @@ class SessionViewModelsTest {
     fun oldUnauthorizedResponseCannotCloseNewSession() {
         val session = SessionStore()
         session.open("old")
+        val previous = session.state.value.generation
         session.open("new")
-        session.reject("old")
+        val current = session.state.value.generation
+
+        session.reject(previous, "old")
+        session.reject(current, "old")
         assertTrue(session.state.value.authenticated)
-        session.reject("new")
+        session.reject(current, "new")
         assertTrue(session.state.value.expired)
         assertNull(session.token())
     }
