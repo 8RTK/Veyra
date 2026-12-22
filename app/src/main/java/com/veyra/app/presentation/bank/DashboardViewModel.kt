@@ -6,22 +6,30 @@ import com.veyra.app.core.SessionStore
 import com.veyra.app.domain.repository.BankOverview
 import com.veyra.app.domain.repository.BankRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
-data class DashboardState(val data: BankOverview? = null, val loading: Boolean = false, val error: String? = null)
+data class DashboardState(
+    val data: BankOverview? = null,
+    val loading: Boolean = false,
+    val error: String? = null,
+)
 
 @HiltViewModel
-class DashboardViewModel @Inject constructor(private val repository: BankRepository, private val session: SessionStore) : ViewModel() {
+class DashboardViewModel
+@Inject
+constructor(private val repository: BankRepository, private val session: SessionStore) :
+    ViewModel() {
     val sessionState = session.state
     private val mutableState = MutableStateFlow(DashboardState())
     val state = mutableState.asStateFlow()
     private var request: Job? = null
     private var updatedAt = 0L
+
     init {
         viewModelScope.launch {
             session.state.collect {
@@ -33,26 +41,34 @@ class DashboardViewModel @Inject constructor(private val repository: BankReposit
             }
         }
     }
+
     fun refresh(staleOnly: Boolean = false) {
         session.expireIfNeeded()
         if (!session.state.value.authenticated || request?.isActive == true) return
         if (staleOnly && updatedAt != 0L && System.nanoTime() - updatedAt < 30_000_000_000L) return
         val generation = session.state.value.generation
         mutableState.value = mutableState.value.copy(loading = true, error = null)
-        request = viewModelScope.launch {
-            try {
-                val result = repository.overview()
-                if (session.state.value.generation == generation) {
-                    updatedAt = System.nanoTime()
-                    mutableState.value = DashboardState(data = result)
+        request =
+            viewModelScope.launch {
+                try {
+                    val result = repository.overview()
+                    if (session.state.value.generation == generation) {
+                        updatedAt = if (result.cachedAt == null) System.nanoTime() else 0L
+                        mutableState.value = DashboardState(data = result)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    if (session.state.value.generation == generation)
+                        mutableState.value =
+                            mutableState.value.copy(
+                                loading = false,
+                                error = "Nie udało się odświeżyć danych. Spróbuj ponownie.",
+                            )
                 }
-            } catch (e: CancellationException) { throw e
-            } catch (_: Exception) {
-                if (session.state.value.generation == generation)
-                    mutableState.value = mutableState.value.copy(loading = false, error = "Nie udało się odświeżyć danych. Spróbuj ponownie.")
             }
-        }
     }
+
     fun logout() {
         repository.logout()
         mutableState.value = DashboardState()

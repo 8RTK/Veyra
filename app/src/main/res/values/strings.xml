@@ -120,4 +120,5 @@
     <string name="wallet">Portfel</string>
     <string name="wallet_currencies">"PLN   ·   EUR   ·   USD"</string>
     <string name="welcome_back">Witaj ponownie</string>
+    <string name="cached_data_notice">Brak połączenia. Dane z %1$s mogą być nieaktualne.</string>
 </resources>

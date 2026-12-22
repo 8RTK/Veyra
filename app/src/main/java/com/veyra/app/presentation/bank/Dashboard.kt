@@ -105,6 +105,7 @@ internal fun Dashboard(
                     }
                 }
                 if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                state.data?.cachedAt?.let { CachedDataNotice(it) }
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (accounts != null) {
                     AccountCarousel(accounts, index, { index = it }, hideBalance, addAccount)
