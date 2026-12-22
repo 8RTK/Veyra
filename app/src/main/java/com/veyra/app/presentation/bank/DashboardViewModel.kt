@@ -29,6 +29,7 @@ constructor(private val repository: BankRepository, private val session: Session
     val state = mutableState.asStateFlow()
     private var request: Job? = null
     private var updatedAt = 0L
+    private var refreshPending = false
 
     init {
         viewModelScope.launch {
@@ -36,10 +37,16 @@ constructor(private val repository: BankRepository, private val session: Session
                 request?.cancel()
                 request = null
                 updatedAt = 0
+                refreshPending = false
                 mutableState.value = DashboardState()
                 if (it.authenticated) refresh()
             }
         }
+    }
+
+    // A transfer or reconnect may occur while the old balances are still in flight.
+    fun sync() {
+        if (request?.isActive == true) refreshPending = true else refresh()
     }
 
     fun refresh(staleOnly: Boolean = false) {
@@ -65,6 +72,12 @@ constructor(private val repository: BankRepository, private val session: Session
                                 loading = false,
                                 error = "Nie udało się odświeżyć danych. Spróbuj ponownie.",
                             )
+                } finally {
+                    if (session.state.value.generation == generation && refreshPending) {
+                        refreshPending = false
+                        request = null
+                        refresh()
+                    }
                 }
             }
     }

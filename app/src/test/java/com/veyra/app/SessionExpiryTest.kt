@@ -49,6 +49,7 @@ class SessionExpiryTest {
         val session = SessionStore(backgroundScope, api) { testScheduler.currentTime }
         session.open(TokenDto("old-access", "bearer", 1, "old-refresh", 30))
         val generation = session.state.value.generation
+        val cacheId = session.state.value.cacheId
         val first = async {
             session.authorized { if (it == "Bearer old-access") throw unauthorized() else it }
         }
@@ -59,7 +60,9 @@ class SessionExpiryTest {
         assertEquals("Bearer new-access", second.await())
         assertEquals(listOf("old-refresh"), api.refreshes)
         assertEquals(generation, session.state.value.generation)
+        assertEquals(cacheId, session.state.value.cacheId)
         session.logoutRemote()
+        assertNull(session.state.value.cacheId)
         assertEquals(listOf("new-refresh"), api.logouts)
         assertFalse(session.state.value.authenticated)
     }

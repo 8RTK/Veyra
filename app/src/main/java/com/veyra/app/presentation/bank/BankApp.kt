@@ -57,7 +57,7 @@ fun BankApp(
             .distinctUntilChanged()
             .collect { operationId ->
                 if (operationId != null) {
-                    dashboard.refresh()
+                    dashboard.sync()
                     history.refresh()
                 }
             }
@@ -65,7 +65,7 @@ fun BankApp(
     key(session.generation, pinState.bound) {
         if (session.authenticated) {
             WalletSync {
-                dashboard.refresh()
+                dashboard.sync()
                 history.refresh()
                 if (accounts.state.value.pending == null) accounts.refresh()
                 fx.refresh()
@@ -95,7 +95,7 @@ fun BankApp(
                                     back = { nav.popBackStack() },
                                     changed = {
                                         fx.refresh()
-                                        dashboard.refresh()
+                                        dashboard.sync()
                                         history.refresh()
                                     },
                                     createOnly = route == "newAccount",
@@ -193,7 +193,7 @@ fun BankApp(
                                 Dashboard(
                                     state,
                                     {
-                                        dashboard.refresh()
+                                        dashboard.sync()
                                         history.refresh()
                                     },
                                     hideBalance,

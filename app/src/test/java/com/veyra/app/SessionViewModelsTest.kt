@@ -89,6 +89,25 @@ class SessionViewModelsTest {
     }
 
     @Test
+    fun syncDuringAnActiveDashboardRequestSchedulesOneNewRead() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val session = SessionStore()
+            val bank = FakeBank(session)
+            val model = DashboardViewModel(bank, session)
+            session.open("first")
+            runCurrent()
+            model.sync()
+            model.sync()
+            advanceUntilIdle()
+            assertEquals(2, bank.calls)
+            assertFalse(model.state.value.loading)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun dashboardDeduplicatesAndClearsData() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
