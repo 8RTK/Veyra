@@ -55,9 +55,24 @@ fun BankApp(
         fx.state
             .map { it.success?.id }
             .distinctUntilChanged()
-            .collect { operationId -> if (operationId != null) dashboard.refresh() }
+            .collect { operationId ->
+                if (operationId != null) {
+                    dashboard.refresh()
+                    history.refresh()
+                }
+            }
     }
     key(session.generation, pinState.bound) {
+        if (session.authenticated) {
+            WalletSync {
+                dashboard.refresh()
+                history.refresh()
+                if (accounts.state.value.pending == null) accounts.refresh()
+                fx.refresh()
+                fx.loadHistory(true)
+                fx.loadChart()
+            }
+        }
         val nav = rememberNavController()
         Scaffold(snackbarHost = { pinState.message?.let { Snackbar { Text(it) } } }) { padding ->
             Box(Modifier.padding(padding)) {
@@ -81,6 +96,7 @@ fun BankApp(
                                     changed = {
                                         fx.refresh()
                                         dashboard.refresh()
+                                        history.refresh()
                                     },
                                     createOnly = route == "newAccount",
                                     exchange = { source, target, amount ->
@@ -176,7 +192,10 @@ fun BankApp(
                             ) { hideBalance ->
                                 Dashboard(
                                     state,
-                                    { dashboard.refresh() },
+                                    {
+                                        dashboard.refresh()
+                                        history.refresh()
+                                    },
                                     hideBalance,
                                     addAccount = { nav.navigate("newAccount") },
                                     fullHistory = { nav.navigate("history/${it ?: "all"}") },
