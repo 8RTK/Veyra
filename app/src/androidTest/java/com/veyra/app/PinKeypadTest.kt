@@ -20,6 +20,28 @@ class PinKeypadTest {
         compose.mainClock.autoAdvance = false
     }
 
+    @Test fun cancellingUserSwitchPreservesBindingAndOffersPasswordLogin() {
+        var forgotten = false
+        var passwordRequested = false
+        compose.setContent {
+            VeyraTheme {
+                PinKeypad(
+                    state = PinState(pinLength = 6),
+                    login = { error("Unexpected PIN submission") },
+                    passwordLogin = { passwordRequested = true },
+                    forget = { forgotten = true }
+                )
+            }
+        }
+        compose.onNodeWithText("Zmień użytkownika").performScrollTo().performClick()
+        compose.onNodeWithText("Anuluj").performClick()
+        compose.onNodeWithText("Nie pamiętam PIN-u").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(false, forgotten)
+            assertEquals(true, passwordRequested)
+        }
+    }
+
     private fun enter(digits: String) {
         for (digit in digits) {
             compose.onNodeWithText(digit.toString()).performClick()

@@ -1,23 +1,21 @@
+import pytest
 from fastapi.testclient import TestClient
-from app.main import app
+
 from app.database import check_database
+from app.main import app
 
-client = TestClient(app)
 
-def test_health_connected():
-    app.dependency_overrides[check_database] = lambda: True
-    try:
+@pytest.mark.parametrize(
+    "connected, expected_code, expected_body",
+    [
+        (True, 200, {"status": "ok", "database": "connected"}),
+        (False, 503, {"status": "degraded", "database": "unavailable"}),
+    ],
+)
+def test_health(monkeypatch, connected, expected_code, expected_body):
+    monkeypatch.setitem(app.dependency_overrides, check_database, lambda: connected)
+    with TestClient(app) as client:
         response = client.get("/health")
-        assert response.status_code == 200
-        assert response.json() == {"status": "ok", "database": "connected"}
-    finally:
-        app.dependency_overrides.clear()
 
-def test_health_database_unavailable():
-    app.dependency_overrides[check_database] = lambda: False
-    try:
-        response = client.get("/health")
-        assert response.status_code == 503
-        assert response.json() == {"status": "degraded", "database": "unavailable"}
-    finally:
-        app.dependency_overrides.clear()
+    assert response.status_code == expected_code
+    assert response.json() == expected_body

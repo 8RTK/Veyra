@@ -28,14 +28,26 @@ internal fun CurrencyFlag(currency: String) {
                 drawRect(Color(0xFF003399))
                 repeat(12) {
                     val angle = it * PI / 6
-                    drawCircle(Color(0xFFFFCC00), w * .045f, center + Offset(cos(angle).toFloat(), sin(angle).toFloat()) * (w * .27f))
+                    drawCircle(
+                        Color(0xFFFFCC00),
+                        w * .045f,
+                        center + Offset(cos(angle).toFloat(), sin(angle).toFloat()) * (w * .27f),
+                    )
                 }
             }
             "USD" -> {
                 drawRect(Color.White)
-                repeat(7) { drawRect(Color(0xFFB22234), Offset(0f, it * 2 * h / 13), Size(w, h / 13)) }
+                repeat(7) {
+                    drawRect(Color(0xFFB22234), Offset(0f, it * 2 * h / 13), Size(w, h / 13))
+                }
                 drawRect(Color(0xFF3C3B6E), size = Size(w * .52f, h * 7 / 13))
-                repeat(12) { drawCircle(Color.White, w * .022f, Offset(w * (.07f + it % 4 * .12f), h * (.10f + it / 4 * .15f))) }
+                repeat(12) {
+                    drawCircle(
+                        Color.White,
+                        w * .022f,
+                        Offset(w * (.07f + it % 4 * .12f), h * (.10f + it / 4 * .15f)),
+                    )
+                }
             }
         }
     }
